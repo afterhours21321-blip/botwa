@@ -64,6 +64,39 @@ test('the panel and command list link to usable shortcuts in the active chat and
   assert.match((await f.send('.pilih Soto'))[0].text, /2–12 opsi/);
 });
 
+test('self chat recognizes the live linked identity and recent phone deliveries, with no replies to history or bot echoes', async t => {
+  const f = await fixture(t);
+  const lid = '999@lid';
+  // Baileys copies socket.user at construction, then replaces creds.me with a new object on login.
+  f.sock.authState = { creds: { me: { ...f.sock.user, lid: '999:1@lid' } } };
+  const receive = (type, ...messages) => f.runtime.upsert(f.sock, { type, messages });
+  const start = f.now() / 1000;
+  const incoming = (text, jid = lid, timestamp = f.now() / 1000) => ({
+    ...f.incoming(text, bot, jid, { fromMe: true }), messageTimestamp: timestamp
+  });
+  const ping = incoming('.ping');
+  await receive('append', incoming('.ping', lid, start - 1), incoming('.ping', alice), incoming('.ping', group), ping);
+  await receive('notify', ping);
+  assert.deepEqual(f.sent.map(m => [m.jid, m.payload.text]), [[lid, 'Pong!']]);
+  f.advance(300000);
+  await receive('append', incoming('.ping', lid, start + 1));
+  assert.equal(f.sent.length, 1);
+
+  const hello = incoming('tes', bot);
+  hello.key.fromMe = false;
+  await receive('notify', hello);
+  assert.match(f.sent.at(-1).payload.text, /Bot aktif.*\.menu/);
+  const echo = incoming(f.sent.at(-1).payload.text);
+  f.runtime.socketOptions.rememberOutgoingMessage(echo.key, echo.message);
+  await receive('append', echo);
+  await receive('notify', { ...echo, key: { ...echo.key, remoteJid: bot, fromMe: false } });
+  assert.equal(f.sent.length, 2);
+
+  await receive('notify', incoming('.autoreply add halo | Hai juga!', bot), incoming('halo', lid));
+  assert.deepEqual(f.sent.slice(2).map(m => m.payload.text), ['Aturan disimpan.', 'Hai juga!']);
+  assert.deepEqual(await f.send('tes', alice, alice), []);
+});
+
 test('anti-spam counts non-command media, command bursts and stickers before dispatch; action once per window', async t => {
   const f = await fixture(t, { antiSpam: { enabled: true, flood: 4, commands: 2, stickers: 2, window: 5, cooldown: 10 } });
   assert.match((await f.send('.antispam off', bob))[0].text, /Hanya admin/);

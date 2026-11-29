@@ -13,7 +13,7 @@ npm test
 npm start
 ```
 
-Bot menggunakan sesi Baileys di `session/`. Untuk pemasangan baru, jalankan dari terminal interaktif dan pindai QR. Dari ponsel dengan nomor yang ditautkan, buka **Kirim pesan ke diri sendiri** dan kirim `.ping`: bot membalas `Pong!`. Perintah dari akun lain tetap bisa dipakai di DM atau grup. Pesan yang kamu kirim dari nomor bot ke orang lain atau ke grup tidak memicu perintah.
+Bot menggunakan sesi Baileys di `session/`. Untuk pemasangan baru, jalankan dari terminal interaktif dan pindai QR. Setelah `connection.open`, buka **Kirim pesan ke diri sendiri** di ponsel dengan nomor yang ditautkan. Kirim `tes` untuk mendapatkan balasan atau `.ping` untuk `Pong!`. Di log, `.ping` yang diproses di chat sendiri menampilkan `command.done` dengan `scope: self`. Perintah dari akun lain tetap bisa dipakai di DM atau grup. Pesan yang kamu kirim dari nomor bot ke orang lain atau ke grup tidak memicu perintah.
 
 Kirim `.panel` untuk melihat status dan pintasan chat. `.list` atau `.menu` membuka daftar kategori: `.list media` menampilkan semua perintah media, `.menu 2` membuka halaman kedua, dan `.menu audiosticker` menampilkan cara pakai. Gunakan `.list cari suara` (atau `!menu search suara`) untuk mencari nama, kategori dan deskripsi perintah. Hasil menampilkan izin yang diperlukan.
 
@@ -43,7 +43,7 @@ Untuk verifikasi perangkat, jalankan `npm ci` agar patch terpasang, `npm run che
 
 1. Balas foto dengan `.audiosticker`, atau kirim foto baru dengan caption `.audiosticker`.
 2. Dari akun dan chat yang sama, kirim MP3 sebagai audio atau dokumen dalam **5 menit**. `.audiosticker cancel` membatalkan pilihan foto.
-3. Bot mengirim **satu stiker dengan durasi penuh**: MP3 satu menit menjadi stiker satu menit. Pratinjau WebP 512 × 512 menampilkan foto; trek audionya dikonversi ke Ogg/Opus. Durasi minimum 0,25 detik, dengan batas 12 MiB untuk trek hasil konversi. Ketuk ikon suara untuk memutar. Jika versi WhatsApp membatasi pemutaran klip panjang, balas stikernya dengan `.stickersound` untuk mendengar trek lengkap.
+3. Bot mengirim **satu stiker dengan durasi penuh**: MP3 tiga menit menghasilkan stiker dengan trek audio 3:00. Pratinjau WebP 512 × 512 menampilkan foto; trek audionya dikonversi ke Ogg/Opus. Durasi minimum 0,25 detik, dengan batas 12 MiB untuk trek hasil konversi. Ketuk ikon suara untuk memutar. Jika versi WhatsApp membatasi pemutaran klip panjang, balas stikernya dengan `.stickersound` untuk mendengar trek lengkap.
 
 Untuk pratinjau pendek, gunakan `.audiosticker --split` saat memilih foto atau pada caption dokumen MP3. Bot membagi **hingga 30 detik pertama** secara merata menjadi maksimal tiga stiker foto berurutan, masing-masing dengan audionya sendiri (maksimal 10 detik). Misalnya, MP3 berdurasi 24 detik menjadi tiga stiker berdurasi 8 detik. Ketuk tiap stiker untuk memutar bagiannya.
 
