@@ -43,7 +43,6 @@ async function main() {
   const pairingPhone = process.env.BOT_PAIRING_PHONE?.trim();
   if (pairingPhone && !/^[1-9]\d{6,14}$/.test(pairingPhone)) throw new UserError('Gunakan nomor internasional tanpa tanda +.', 'pairing_phone_invalid');
   const connection = createConnection({ connect: () => {
-    // Baileys sets me before the phone approves the code. Retry an unfinished link as a new registration.
     if (state.creds.pairingCode && !state.creds.registered && !state.creds.account) delete state.creds.me;
     return makeWASocket({ auth: state, logger: silent, ...runtime.socketOptions });
   }, saveCreds, pairingPhone,

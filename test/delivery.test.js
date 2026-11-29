@@ -57,7 +57,6 @@ test('a phone command in Message yourself gets one decryptable reply and bot ech
   assert.equal(reply.message.extendedTextMessage.text, 'Pong!');
   assert.equal(reply.message.extendedTextMessage.contextInfo.stanzaId, command.key.id);
 
-  // A keyword response that starts with a command must not trigger that command on echo.
   await receive('notify', own('.autoreply add coba | .ping', selfLid));
   await receive('notify', own('coba', self));
   assert.equal(n.sent.length, 3);
@@ -73,7 +72,6 @@ test('commands synced from the linked phone reply in the contact DM or (You) acc
   const self = '99@s.whatsapp.net';
   const other = decodeMessageNode({ attrs: { from: '99@lid', id: 'peer', t: '1' } }, self, n.sock.user.lid);
   assert.equal(other.fullMessage.key.fromMe, false);
-  // Establish a Signal session between the bot device and its primary phone.
   await n.sock.sendMessage(self, { text: 'setup' });
   await n.decrypt(n.sent[0], self);
   for (const [jid, text, attrs] of [[phone, '.menu', { recipient: phone }], [lid, '!ping', { offline: '1' }], [self, '.ping', {}]]) {

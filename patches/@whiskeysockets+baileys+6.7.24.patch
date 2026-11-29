@@ -246,9 +246,8 @@ diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/decode-wa-message.js
 +    const isMe = (jid) => !!meId && jidNormalizedUser(jid) === jidNormalizedUser(meId);
 +    const isMeLid = (jid) => !!meLid && jidNormalizedUser(jid) === jidNormalizedUser(meLid);
      if (isJidUser(from) || isLidUser(from)) {
-@@ -163,2 +163,7 @@ export const decryptMessageNode = (stanza, meId, meLid, repository, logger) => {
+@@ -163,2 +163,6 @@ export const decryptMessageNode = (stanza, meId, meLid, repository, logger) => {
                          let msg = proto.Message.decode(e2eType !== 'plaintext' ? unpadRandomMax16(msgBuffer) : msgBuffer);
-+                        // A synced phone send may carry its chat address only inside the encrypted device copy.
 +                        if (fullMessage.key.fromMe && !stanza.attrs.recipient && !stanza.attrs.participant &&
 +                            (isJidUser(author) || isLidUser(author)) && (e2eType === 'msg' || e2eType === 'pkmsg') && msg.deviceSentMessage?.destinationJid) {
 +                            fullMessage.key.remoteJid = msg.deviceSentMessage.destinationJid;

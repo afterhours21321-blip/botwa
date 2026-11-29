@@ -37,7 +37,7 @@ function capture(sock) {
   };
   sock.relayMessage = async (jid, message, { messageId }) => {
     assert.ok(messageId);
-    messages.push({ jid, bytes: proto.Message.encode(message).finish() });
+    messages.push({ jid, id: messageId, bytes: proto.Message.encode(message).finish() });
   };
   return { uploads, messages };
 }
@@ -69,7 +69,8 @@ test('a three-minute MP3 relays one native sticker with all 180 seconds of decod
     '-filter_complex', '[0:a][1:a]concat=n=2:v=0:a=1', '-c:a', 'libmp3lame', 'tone.mp3']);
   source = await readFile(path.join(f.dir, 'tone.mp3'));
   assert.match((await f.send(quote('!mp3info', mp3)))[0].text, /Durasi: 3:00\nUkuran: \d+ KiB/);
-  assert.deepEqual(await f.send(document), []);
+  assert.deepEqual(await f.send(document), [{ text: 'made by Ryuu' }]);
+  assert.equal(f.sent.at(-1).options.quoted.key.id, messages[0].id);
   assert.equal(messages.length, 1); assert.equal(messages[0].jid, group); assert.equal(uploads.size, 2);
   const independent = reference.decode(messages[0].bytes);
   assert.deepEqual(Object.keys(independent), ['audioStickerMessage']);
@@ -145,7 +146,9 @@ test('--split delivers a 24-second MP3 in order as three playable native sticker
   audio = await readFile(path.join(f.dir, 'long.mp3'));
   assert.match((await f.send(quote('!audiosticker --split', photo)))[0].text, /30 detik/);
   assert.deepEqual(await f.send(mp3, bob), []); assert.equal(messages.length, 0);
-  assert.deepEqual(await f.send(mp3), []); assert.equal(messages.length, 3);
+  assert.deepEqual(await f.send(mp3), [{ text: 'made by Ryuu' }]); assert.equal(messages.length, 3);
+  assert.equal(f.sent.at(-1).options.quoted.key.id, messages[2].id);
+  assert.equal(uploads.size, 4);
   let firstFrame;
   for (const [i, message] of messages.entries()) {
     const { stickerMessage: s } = proto.Message.decode(message.bytes).audioStickerMessage.message;
@@ -185,8 +188,10 @@ test('captioned --split reports a partial send and stops without duplicating del
   f.sock.relayMessage = (...args) => { if (++attempts === 2) throw new Error('send failed'); return relay(...args); };
   const request = structuredClone(document);
   request.documentWithCaptionMessage.message.documentMessage.caption = '.audiosticker --split';
-  const [notice] = await f.send(request);
+  const [credit, notice, ...other] = await f.send(request);
   assert.match(notice.text, /1 dari 3 bagian terkirim/);
+  assert.deepEqual(credit, { text: 'made by Ryuu' }); assert.deepEqual(other, []);
+  assert.equal(f.sent.at(-2).options.quoted.key.id, messages[0].id);
   assert.equal(messages.length, 1); assert.equal(attempts, 2);
 });
 
@@ -201,7 +206,7 @@ test('two-step sound stickers stay scoped to the sender and chat, expire, cancel
   await f.send(mp3, bob); await f.send(mp3, alice, otherGroup);
   assert.equal(messages.length, 0); assert.equal(conversions.length, 0);
   assert.match((await f.send({ audioMessage: { mimetype: 'audio/ogg', ptt: true } }))[0].text, /Masih menunggu/);
-  assert.deepEqual(await f.send(mp3), []); assert.equal(messages.length, 1);
+  assert.deepEqual(await f.send(mp3), [{ text: 'made by Ryuu' }]); assert.equal(messages.length, 1);
   assert.deepEqual(conversions, [['photo', 'mp3']]);
   await f.send(mp3);
   await f.send({ imageMessage: { ...photo.imageMessage, caption: '.audiosticker' } }); f.advance(300001);
@@ -212,8 +217,6 @@ test('two-step sound stickers stay scoped to the sender and chat, expire, cancel
   assert.equal(messages.length, 2); assert.equal(messages[1].jid, alice);
   assert.ok(reference.decode(messages[1].bytes).audioStickerMessage.message.stickerMessage.audioMessage);
 
-  // The phone can select a photo and immediately send the MP3 in a contact DM.
-  // An audio from the contact in the same batch must not consume that selection.
   const own = { fromMe: true };
   const file = f.incoming(mp3, undefined, alice, own);
   await f.runtime.upsert(f.sock, { type: 'notify', messages: [
@@ -230,10 +233,11 @@ test('failed audio upload sends no partial sticker or fallback media, and the se
   const upload = f.sock.waUploadToServer;
   f.sock.waUploadToServer = (file, info) => { if (info.mediaType === 'audio') throw new Error('mock private URL'); return upload(file, info); };
   await f.send(quote('.audiosticker', photo));
-  const [failure] = await f.send(mp3);
+  const [failure, ...other] = await f.send(mp3);
+  assert.deepEqual(other, []);
   assert.match(failure.text, /gagal/i); assert.equal(messages.length, 0);
   f.sock.waUploadToServer = upload;
-  assert.deepEqual(await f.send(mp3), []); assert.equal(messages.length, 1);
+  assert.deepEqual(await f.send(mp3), [{ text: 'made by Ryuu' }]); assert.equal(messages.length, 1);
 });
 
 test('retiring the socket while a sticker upload is pending prevents the final relay', async t => {
@@ -245,4 +249,20 @@ test('retiring the socket while a sticker upload is pending prevents the final r
   f.sock.waUploadToServer = async (...args) => { entered(); await gate; return upload(...args); };
   const job = f.send(document); await ready;
   f.runtime.disconnect(f.sock); release(); assert.deepEqual(await job, []); assert.equal(messages.length, 0);
+});
+
+test('a failed branding send does not repeat a sound sticker or leave the photo selected', async t => {
+  const f = await fixture(t, { overrides: { readMedia: async () => Buffer.of(1), makeSoundSticker: async () => ({ sticker: Buffer.of(1), audio: Buffer.of(2), seconds: 1 }) } });
+  const { messages } = capture(f.sock);
+  await f.send(quote('.audiosticker', photo));
+  const send = f.sock.sendMessage;
+  let credits = 0;
+  f.sock.sendMessage = (jid, content, options) => {
+    if (content.text === 'made by Ryuu') { credits++; throw new Error('send failed'); }
+    return send(jid, content, options);
+  };
+  assert.deepEqual(await f.send(mp3), []);
+  assert.deepEqual(await f.send(mp3), []);
+  assert.equal(messages.length, 1); assert.equal(credits, 1);
+  assert.ok(f.records.some(record => record.event === 'sticker.brand.error'));
 });

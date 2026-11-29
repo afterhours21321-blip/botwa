@@ -9,11 +9,9 @@ export default {
   async execute(sock, msg, args, context) {
     const text = limitedText(args.join(' '), 45);
     await context.heavy(async () => {
-      await context.reply('Membuat animated Brat sticker...');
-
       const sticker = await createBratSticker(text, true, context.signal);
 
-      await context.send({ sticker, isAnimated: true });
+      await context.send({ sticker, width: 512, height: 512, isAnimated: true });
     });
   }
 };

@@ -1,15 +1,18 @@
 import { audioCommand } from '../lib/audio-workflow.js';
 import { mediaRef } from '../lib/media-input.js';
 import { checkAudio } from '../lib/media.js';
+import { isEmoji } from '../lib/automation.js';
 import { requireInput, limitedText } from '../lib/errors.js';
 
 export default [
   {
-    name: 'sticker', category: 'Media', cooldown: 6, description: 'Ubah foto, GIF, atau 10 detik pertama video menjadi stiker.',
-    detail: 'Balas foto/video/GIF atau gunakan perintah sebagai caption. Maksimal 12 MiB.',
+    name: 'sticker', category: 'Media', cooldown: 6, description: 'Ubah foto, emoji, atau 10 detik pertama animasi/video menjadi stiker.', usage: '[emoji]',
+    detail: 'Balas foto, GIF, WebP, MP4, atau satu emoji. Bisa juga sebagai caption media atau ketik satu emoji setelah perintah. Maksimal 12 MiB per lampiran.',
     async execute(sock, msg, args, ctx) {
       const ref = mediaRef(ctx.parts) || mediaRef(ctx.quoted);
-      requireInput(!args.length && ['photo', 'motion'].includes(ref?.kind), `Balas foto, MP4, atau GIF dengan ${ctx.prefix}sticker (maksimal 12 MiB).`);
+      const emoji = args.join(' ') || (!ref && ctx.quoted.text);
+      if (emoji && emoji.length <= 128 && isEmoji(emoji)) return ctx.heavy(async () => ctx.send(await ctx.services.makeEmojiSticker(emoji)));
+      requireInput(!args.length && ['photo', 'motion'].includes(ref?.kind), `Balas foto, WebP, MP4, atau GIF dengan ${ctx.prefix}sticker (maksimal 12 MiB), atau ketik ${ctx.prefix}sticker 😎.`);
       await ctx.heavy(async () => ctx.send(await ctx.services.makeSticker(await ctx.services.readMedia(ref))));
     }
   },

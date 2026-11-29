@@ -78,7 +78,9 @@ Untuk pemeliharaan: `lib/sound-sticker.js` menghitung `streamingSidecar` dari by
 | Permainan | `.guess` lalu `.guess 50`; `.trivia` lalu `.trivia B`; `.rps gunting` (juga menerima `rock`, `paper`, `scissors`). Sesi tebak angka dan trivia berlaku 5 menit per pemain per chat. |
 | Pilihan acak | `.pilih Nasi goreng \| Bakso \| Soto` memilih satu dari 2–12 opsi, di chat pribadi maupun grup. |
 
-Polling menggunakan pilihan interaktif WhatsApp: 2–12 opsi berbeda, satu suara per orang. Stiker WebP berukuran 512 × 512: hingga 100 KiB untuk gambar dan 500 KiB untuk animasi; animasi memakai maksimal 10 detik. `.toimg` mengambil bingkai pertama.
+Polling menggunakan pilihan interaktif WhatsApp: 2–12 opsi berbeda, satu suara per orang. `.sticker` menerima foto, GIF, MP4, WebP statis/animasi, atau satu emoji (misalnya `.sticker 😎`). Stiker WebP berukuran 512 × 512: hingga 100 KiB untuk gambar dan 500 KiB untuk animasi. Konversi animasi biasa memakai maksimal 10 detik. `.toimg` mengambil bingkai pertama.
+
+Setiap hasil `.sticker`, `.brat`, `.bratvid`, dan `.audiosticker` disertai satu balasan teks `made by Ryuu` yang mengutip stiker terakhir yang terkirim. Satu rangkaian `--split` mendapat satu balasan. Pada Baileys 6.7.24, `StickerMessage` tidak memiliki `caption`; `accessibilityLabel` adalah keterangan aksesibilitas, sedangkan `caption` pada `StickerPackMessage` berlaku untuk paket. Kredit tidak mengubah gambar, bingkai animasi, atau audio.
 
 ## Pengaturan grup
 

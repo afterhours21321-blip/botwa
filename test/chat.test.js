@@ -67,7 +67,6 @@ test('the panel and command list link to usable shortcuts in the active chat and
 test('self chat recognizes the live linked identity and recent phone deliveries, with no replies to history or bot echoes', async t => {
   const f = await fixture(t);
   const lid = '999@lid';
-  // Baileys copies socket.user at construction, then replaces creds.me with a new object on login.
   f.sock.authState = { creds: { me: { ...f.sock.user, lid: '999:1@lid' } } };
   const receive = (type, ...messages) => f.runtime.upsert(f.sock, { type, messages });
   const start = f.now() / 1000;
