@@ -10,7 +10,10 @@ function keywordCommand(name, field, description, example) {
       const input = args.join(' ');
       if (op === 'list' && !input) {
         const rules = ctx.store.settings(ctx.jid)[field] || [];
-        return ctx.reply(rules.length ? rules.map(r => `${r.key} → ${r.value}`).join('\n') : `Belum ada aturan. Contoh: ${ctx.prefix}${name} ${example}`);
+        const title = field === 'replies' ? 'Balasan otomatis' : 'Reaksi otomatis';
+        const items = rules.map((r, i) => `${i + 1}. ${r.key} → ${r.value}`);
+        const base = `${ctx.prefix}${name}`;
+        return ctx.reply(`*${title} · ${rules.length} aturan*\n\n${items.join('\n') || 'Belum ada aturan di chat ini.'}\n\nTambah: ${base} ${example}${rules.length ? `\nHapus: ${base} del <kata>` : ''}`);
       }
       requireInput(['add', 'del'].includes(op), `Contoh: ${ctx.prefix}${name} ${example}`);
       const sep = input.indexOf('|');

@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
-import { requireInput } from '../lib/errors.js';
+import { limitedText, requireInput } from '../lib/errors.js';
+import { fold } from '../lib/automation.js';
 
 const ttl = 5 * 60000;
 const trivia = [
@@ -13,6 +14,17 @@ const trivia = [
 const choices = ['batu', 'kertas', 'gunting'];
 
 export default [
+  {
+    name: 'pilih', category: 'Permainan', description: 'Pilih satu opsi secara acak dari daftarmu.',
+    usage: '<opsi 1> | <opsi 2> [| …]', example: 'Nasi goreng | Bakso | Soto',
+    execute(sock, msg, args, ctx) {
+      const options = args.join(' ').split('|');
+      requireInput(options.length >= 2 && options.length <= 12, `Masukkan 2–12 opsi. Contoh: ${ctx.prefix}pilih Nasi goreng | Bakso`);
+      const values = options.map(option => limitedText(option, 100, 'Opsi'));
+      requireInput(new Set(values.map(fold)).size === values.length, 'Setiap opsi harus berbeda.');
+      return ctx.reply(`Pilihan dari ${values.length} opsi: ${values[randomInt(values.length)]}`);
+    }
+  },
   {
     name: 'guess', category: 'Permainan', cooldown: 1, description: 'Tebak angka 1–100 dalam tujuh kesempatan.',
     usage: '[angka]', example: '50',

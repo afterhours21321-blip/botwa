@@ -189,6 +189,11 @@ index 38bb9e0..9b20d55 100644
 +                    if (!isOwnDevice(destinationJid)) {
 +                        devices.push(jidDecode(mePn));
                      }
+@@ -402,3 +399,3 @@ export const makeMessagesSocket = (config) => {
+                     if (additionalAttributes?.['category'] !== 'peer') {
+-                        const additionalDevices = await getUSyncDevices([meId, jid], !!useUserDevicesCache, true);
++                        const additionalDevices = await getUSyncDevices(isOwnDevice(destinationJid) ? [meId] : [meId, jid], !!useUserDevicesCache, true);
+                         devices.push(...additionalDevices);
 @@ -409,5 +406,6 @@ export const makeMessagesSocket = (config) => {
                  const otherJids = [];
 -                for (const { user, device } of devices) {

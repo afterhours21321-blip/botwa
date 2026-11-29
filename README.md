@@ -13,9 +13,9 @@ npm test
 npm start
 ```
 
-Bot menggunakan sesi Baileys di `session/`. Untuk pemasangan baru, jalankan dari terminal interaktif dan pindai QR. Kirim `.menu` dari akun lain; bot mengabaikan pesan dari akunnya sendiri. `.menu 2` membuka halaman, `.menu media` membuka kategori, dan `.menu audiosticker` menampilkan cara pakai.
+Bot menggunakan sesi Baileys di `session/`. Untuk pemasangan baru, jalankan dari terminal interaktif dan pindai QR. Dari ponsel dengan nomor yang ditautkan, buka **Kirim pesan ke diri sendiri** dan kirim `.ping`: bot membalas `Pong!`. Perintah dari akun lain tetap bisa dipakai di DM atau grup. Pesan yang kamu kirim dari nomor bot ke orang lain atau ke grup tidak memicu perintah.
 
-Gunakan `.menu cari suara` (atau `!menu search suara`) untuk mencari nama, kategori dan deskripsi perintah. Hasil menampilkan izin yang diperlukan dan cara membuka bantuan terperinci.
+Kirim `.panel` untuk melihat status dan pintasan chat. `.list` atau `.menu` membuka daftar kategori: `.list media` menampilkan semua perintah media, `.menu 2` membuka halaman kedua, dan `.menu audiosticker` menampilkan cara pakai. Gunakan `.list cari suara` (atau `!menu search suara`) untuk mencari nama, kategori dan deskripsi perintah. Hasil menampilkan izin yang diperlukan.
 
 `npm run check` (atau `npm start -- --check`) memvalidasi konfigurasi, memuat modul perintah, menjalankan FFmpeg, dan memeriksa codec stiker suara secara lokal. Pemeriksaan ini tidak membuka sesi, membuat file data, atau menghubungi WhatsApp. Hasil sukses memuat `startup.check` dan jumlah perintah.
 
@@ -43,9 +43,9 @@ Untuk verifikasi perangkat, jalankan `npm ci` agar patch terpasang, `npm run che
 
 1. Balas foto dengan `.audiosticker`, atau kirim foto baru dengan caption `.audiosticker`.
 2. Dari akun dan chat yang sama, kirim MP3 sebagai audio atau dokumen dalam **5 menit**. `.audiosticker cancel` membatalkan pilihan foto.
-3. Bot mengirim **satu stiker suara WhatsApp**. Pratinjau WebP 512 × 512 hanya menampilkan foto. Klip MP3 dikonversi ke Ogg/Opus dan disertakan dalam pesan stiker yang sama. Ketuk ikon suara bawaan WhatsApp untuk mendengarnya. Durasi minimum 0,25 detik; perintah biasa memakai **hingga 30 detik pertama dalam satu stiker**. Durasi di atas 10 detik bersifat eksperimental: pengujian lokal memeriksa trek di dalam pesan, bukan pemutaran pada ponsel penerima.
+3. Bot mengirim **satu stiker dengan durasi penuh**: MP3 satu menit menjadi stiker satu menit. Pratinjau WebP 512 × 512 menampilkan foto; trek audionya dikonversi ke Ogg/Opus. Durasi minimum 0,25 detik, dengan batas 12 MiB untuk trek hasil konversi. Ketuk ikon suara untuk memutar. Jika versi WhatsApp membatasi pemutaran klip panjang, balas stikernya dengan `.stickersound` untuk mendengar trek lengkap.
 
-Untuk MP3 yang lebih panjang, gunakan `.audiosticker --split` saat memilih foto atau pada caption dokumen MP3. Bot membagi **hingga 30 detik pertama** secara merata menjadi maksimal tiga stiker foto berurutan, masing-masing dengan audionya sendiri (maksimal 10 detik). Misalnya, MP3 berdurasi 24 detik menjadi tiga stiker berdurasi 8 detik. Ketuk tiap stiker untuk memutar bagiannya.
+Untuk pratinjau pendek, gunakan `.audiosticker --split` saat memilih foto atau pada caption dokumen MP3. Bot membagi **hingga 30 detik pertama** secara merata menjadi maksimal tiga stiker foto berurutan, masing-masing dengan audionya sendiri (maksimal 10 detik). Misalnya, MP3 berdurasi 24 detik menjadi tiga stiker berdurasi 8 detik. Ketuk tiap stiker untuk memutar bagiannya.
 
 Untuk satu langkah, balas foto dengan **dokumen MP3** dan isi caption `.audiosticker`. Sebaliknya, foto ber-caption `.audiosticker` juga bisa membalas MP3. Batasnya **12 MiB per lampiran**. Pesan suara Ogg tidak dianggap MP3. Jika media kutipan sudah tidak tersedia, kirim foto baru sebagai lampiran.
 
@@ -59,17 +59,19 @@ Untuk pemeliharaan: `lib/sound-sticker.js` menghitung `streamingSidecar` dari by
 
 | Kategori | Perintah dan contoh |
 | --- | --- |
-| Umum | `.menu`, `.menu <halaman/kategori/perintah>`, `.info`, `.ping` |
+| Umum | `.panel`, `.list`, `.menu <halaman/kategori/perintah>`, `.info`, `.ping` |
 | Grup | `.groupinfo`, `.members`, `.mentionall Rapat dimulai`, `.poll Makan di mana? \| Kantin \| Taman` |
 | Moderasi | `.antispam status`, `.antispam set stickers 4`, `.antispam set action delete`, `.antispam on` / `.antispam off` |
 | Sambutan | `.welcome on Halo {user}, selamat datang di {group}!`, `.goodbye on Sampai jumpa, {user}!`; gunakan `off` atau `status` untuk masing-masing |
 | Otomatisasi | `.autoreply add jam buka \| Kami buka pukul 09.00.`, `.autoreact add selamat \| 🎉`. `list` menampilkan aturan, `del <kata>` menghapusnya, `add` pada kata yang sama memperbaruinya. |
 | Stiker | `.sticker` sebagai caption atau balasan ke foto, GIF, atau MP4; `.toimg` mengambil gambar; `.audiosticker` membuat stiker suara; `.stickerinfo` melihat jenis, ukuran dan durasi audio; `.stickersound` mengambil trek dari stiker suara yang dibalas; `.brat Halo`; `.bratvid Halo` |
+| Info MP3 | Balas MP3 dengan `.mp3info` atau gunakan sebagai caption pada dokumen MP3 untuk melihat durasi dan ukuran file. |
 | Unduhan | `.download https://commons.wikimedia.org/wiki/File:Example.jpg`. Mendukung halaman `File:` Wikimedia Commons, tautan langsung `upload.wikimedia.org/wikipedia/commons/`, dan file `archive.org/download/…`. Format: JPG, PNG, GIF, WebP, MP4, MP3; hingga 12 MiB. GIF dan WebP dikirim sebagai dokumen agar file asli tetap utuh. |
 | Asisten | `.tts Selamat pagi`, `.tts --en Good morning`, atau balas teks/caption dengan `.tts`; `.ai Apa itu fotosintesis?`, `.ai reset` |
 | Pengingat | `.remind 15m Minum air`, `.remind list`, `.remind move <id> 30m`, `.remind cancel <id>`. Pindah jadwal dihitung dari sekarang dan ID tetap sama. Satuan: `s`, `m`, `h`, `d`; 1 detik–30 hari. Daftar dan perubahan khusus pembuatnya di chat asal. |
 | AFK | `.afk Sedang rapat`, `.back`. Bot memberi tahu orang yang menandai atau membalas pengguna AFK di grup. Pesan baru pengguna juga mengakhiri AFK. |
 | Permainan | `.guess` lalu `.guess 50`; `.trivia` lalu `.trivia B`; `.rps gunting` (juga menerima `rock`, `paper`, `scissors`). Sesi tebak angka dan trivia berlaku 5 menit per pemain per chat. |
+| Pilihan acak | `.pilih Nasi goreng \| Bakso \| Soto` memilih satu dari 2–12 opsi, di chat pribadi maupun grup. |
 
 Polling menggunakan pilihan interaktif WhatsApp: 2–12 opsi berbeda, satu suara per orang. Stiker WebP berukuran 512 × 512: hingga 100 KiB untuk gambar dan 500 KiB untuk animasi; animasi memakai maksimal 10 detik. `.toimg` mengambil bingkai pertama.
 

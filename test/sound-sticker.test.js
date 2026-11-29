@@ -60,27 +60,28 @@ async function decrypt(uploads, ref, type) {
   return data;
 }
 
-test('a 32-second MP3 relays one native sticker with 30 seconds of decoded audio and a distinct tone after second 29', async t => {
+test('a one-minute MP3 relays one native sticker with the full minute of decoded audio, including the final tone', async t => {
   const image = await sharp({ create: { width: 96, height: 64, channels: 3, background: '#e40808' } }).png().toBuffer();
   let source, extracted;
   const f = await fixture(t, { overrides: { readMedia: async r => r.kind === 'photo' ? image : r.kind === 'mp3' ? source : extracted } });
   const { uploads, messages } = capture(f.sock);
-  await ff(f.dir, ['-f', 'lavfi', '-i', 'sine=frequency=660:duration=27', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=5',
+  await ff(f.dir, ['-f', 'lavfi', '-i', 'sine=frequency=660:duration=55', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=5',
     '-filter_complex', '[0:a][1:a]concat=n=2:v=0:a=1', '-c:a', 'libmp3lame', 'tone.mp3']);
   source = await readFile(path.join(f.dir, 'tone.mp3'));
+  assert.match((await f.send(quote('!mp3info', mp3)))[0].text, /Durasi: 1:00\nUkuran: \d+ KiB/);
   assert.deepEqual(await f.send(document), []);
   assert.equal(messages.length, 1); assert.equal(messages[0].jid, group); assert.equal(uploads.size, 2);
   const independent = reference.decode(messages[0].bytes);
   assert.deepEqual(Object.keys(independent), ['audioStickerMessage']);
   const visual = independent.audioStickerMessage.message.stickerMessage;
   assert.equal(visual.mimetype, 'image/webp'); assert.equal(visual.width, 512); assert.equal(visual.height, 512); assert.equal(visual.isAnimated, true);
-  assert.equal(visual.audioMessage.mimetype, 'audio/ogg; codecs=opus'); assert.equal(visual.audioMessage.seconds, 30); assert.equal(visual.audioMessage.mediaKey.length, 32);
+  assert.equal(visual.audioMessage.mimetype, 'audio/ogg; codecs=opus'); assert.equal(visual.audioMessage.seconds, 60); assert.equal(visual.audioMessage.mediaKey.length, 32);
   const decoded = proto.Message.decode(messages[0].bytes);
   const sticker = decoded.audioStickerMessage.message.stickerMessage;
   assert.ok(sticker.contextInfo.stanzaId); assert.equal(sticker.audioMessage.ptt, null);
   const webp = await decrypt(uploads, sticker, 'sticker');
   const meta = await sharp(webp).metadata();
-  assert.ok(webp.length <= 500 * 1024); assert.ok(meta.pages > 1); assert.equal(meta.delay.reduce((a, b) => a + b), 30000);
+  assert.ok(webp.length <= 500 * 1024); assert.ok(meta.pages > 1); assert.equal(meta.delay.reduce((a, b) => a + b), 60000);
   const pixel = await sharp(webp).extract({ left: 256, top: 256, width: 1, height: 1 }).raw().toBuffer();
   assert.ok(pixel[0] > 190 && pixel[1] < 40 && pixel[2] < 40);
   const bottomAlpha = await sharp(webp).extract({ left: 0, top: 440, width: 512, height: 72 }).ensureAlpha().extractChannel('alpha').raw().toBuffer();
@@ -88,18 +89,18 @@ test('a 32-second MP3 relays one native sticker with 30 seconds of decoded audio
   extracted = await decrypt(uploads, sticker.audioMessage, 'audio');
   const { format } = await parseBuffer(extracted, { mimeType: 'audio/ogg' }, { duration: true });
   assert.match(format.codec, /opus/i); assert.equal(format.numberOfChannels, 1); assert.equal(format.sampleRate, 48000);
-  assert.ok(Math.abs(format.duration - 30) < 0.03);
+  assert.ok(Math.abs(format.duration - 60) < 0.03);
   await writeFile(path.join(f.dir, 'track.ogg'), extracted);
   await ff(f.dir, ['-i', 'track.ogg', '-f', 's16le', 'track.pcm']);
   const pcm = await readFile(path.join(f.dir, 'track.pcm'));
-  assert.equal(pcm.length / (48000 * 2), 30);
-  for (const [second, expected] of [[0, 330], [29, 440]]) {
+  assert.equal(pcm.length / (48000 * 2), 60);
+  for (const [second, expected] of [[0, 330], [59, 440]]) {
     const start = second * 48000 * 2;
     let crossings = 0;
     for (let i = start + 2; i < start + 48000; i += 2) if (pcm.readInt16LE(i - 2) < 0 && pcm.readInt16LE(i) >= 0) crossings++;
     assert.ok(Math.abs(crossings - expected) <= 3);
   }
-  assert.match((await f.send(quote('.stickerinfo', decoded)))[0].text, /animasi[\s\S]*512 × 512[\s\S]*Suara: 30 detik/);
+  assert.match((await f.send(quote('.stickerinfo', decoded)))[0].text, /animasi[\s\S]*512 × 512[\s\S]*Suara: 60 detik/);
   assert.deepEqual((await f.send(quote('.stickersound', decoded)))[0].audio, extracted);
   assert.match((await f.send(quote('.stickersound', { stickerMessage: {} })))[0].text, /memiliki suara/);
   extracted = webp;

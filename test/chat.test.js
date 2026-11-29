@@ -44,6 +44,26 @@ test('group permissions resolve devices and LIDs from metadata and native polls 
   assert.match((await f.send('.poll Makan? | Nasi | NASI'))[0].text, /berbeda/);
 });
 
+test('the panel and command list link to usable shortcuts in the active chat and prefix', async t => {
+  const f = await fixture(t);
+  const [panel] = await f.send('!panel', bot, bot, { fromMe: true });
+  assert.match(panel.text, /Pesan ke diri sendiri/);
+  assert.match(panel.text, /!list cari suara/);
+  assert.doesNotMatch(panel.text, /groupinfo/);
+  assert.match((await f.send('.panel'))[0].text, /\.groupinfo/);
+  const [index] = await f.send('!list');
+  assert.match(index.text, /!list media/);
+  assert.equal(index.text.match(/!list media/g).length, 1);
+  f.advance(1000);
+  const [media] = await f.send('!list media');
+  for (const cmd of f.commands.values()) if (cmd.category === 'Media') assert.ok(media.text.includes(`!${cmd.name} `));
+  f.advance(1000);
+  assert.match((await f.send('!list mp3info'))[0].text, /caption dokumen MP3[\s\S]*!list media/);
+  assert.match((await f.send('.pilih Soto | Mi ayam'))[0].text, /^Pilihan dari 2 opsi: (Soto|Mi ayam)$/);
+  assert.match((await f.send('.pilih soto | SOTO'))[0].text, /berbeda/);
+  assert.match((await f.send('.pilih Soto'))[0].text, /2–12 opsi/);
+});
+
 test('anti-spam counts non-command media, command bursts and stickers before dispatch; action once per window', async t => {
   const f = await fixture(t, { antiSpam: { enabled: true, flood: 4, commands: 2, stickers: 2, window: 5, cooldown: 10 } });
   assert.match((await f.send('.antispam off', bob))[0].text, /Hanya admin/);

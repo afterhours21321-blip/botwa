@@ -38,6 +38,36 @@ test('a LID-addressed command fans out to the recipient and to the bot phone wit
   assert.equal(own.deviceSentMessage.message.extendedTextMessage.contextInfo.stanzaId, msg.key.id);
 });
 
+test('a phone command in Message yourself gets one decryptable reply and bot echoes never run as commands', async t => {
+  const f = await fixture(t), n = network(f.runtime.socketOptions);
+  const self = '99@s.whatsapp.net', selfLid = '999@lid';
+  const own = (text, jid, key = {}) => f.incoming(text, self, jid, { fromMe: true, ...key });
+  const command = own('.ping', selfLid);
+  const receive = (type, ...messages) => f.runtime.upsert(n.sock, { type, messages });
+
+  await receive('append', command);
+  await receive('notify', own('.ping', phone, { senderLid: selfLid }), own('.ping', group), own('.ping', '99@lid'));
+  assert.equal(n.sent.length, 0);
+  await receive('notify', command, { ...command, key: { ...command.key, remoteJid: self } });
+  assert.equal(n.sent.length, 1);
+  const destinations = getBinaryNodeChildren(getBinaryNodeChild(n.sent[0], 'participants'), 'to').map(node => node.attrs.jid);
+  assert.deepEqual(destinations.sort(), [selfLid, '999:3@lid'].sort());
+  const reply = (await n.decrypt(n.sent[0], selfLid)).deviceSentMessage;
+  assert.equal(reply.destinationJid, selfLid);
+  assert.equal(reply.message.extendedTextMessage.text, 'Pong!');
+  assert.equal(reply.message.extendedTextMessage.contextInfo.stanzaId, command.key.id);
+
+  // A keyword response that starts with a command must not trigger that command on echo.
+  await receive('notify', own('.autoreply add coba | .ping', selfLid));
+  await receive('notify', own('coba', self));
+  assert.equal(n.sent.length, 3);
+  const outgoing = n.sent.at(-1);
+  const { message } = (await n.decrypt(outgoing, self)).deviceSentMessage;
+  assert.equal(message.extendedTextMessage.text, '.ping');
+  await receive('notify', own(message, selfLid, { id: outgoing.attrs.id }));
+  assert.equal(n.sent.length, 3);
+});
+
 test('a preceding DM does not prevent a group command reply distributing its sender key to the recipient phone', async t => {
   const f = await fixture(t), n = network();
   await n.sock.sendMessage(phone, { text: 'ordinary message' });

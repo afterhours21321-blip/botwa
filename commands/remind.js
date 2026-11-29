@@ -2,6 +2,9 @@ import { addReminder, cancelReminder, moveReminder, myReminders } from '../lib/r
 import { requireInput } from '../lib/errors.js';
 import { personalIds } from '../lib/utils.js';
 
+const dueTime = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
+const units = [[86400, 'hari'], [3600, 'jam'], [60, 'menit'], [1, 'detik']];
+
 export default {
   name: 'remind', category: 'Pribadi', description: 'Jadwalkan, lihat, atau batalkan pengingat di chat ini.',
   usage: '<durasi> <pesan> | list | move <id> <durasi> | cancel <id>', example: '15m Minum air',
@@ -14,10 +17,14 @@ export default {
     if (op === 'list') {
       requireInput(!args.length, `Gunakan ${ctx.prefix}remind list`);
       const items = myReminders(ctx);
-      return ctx.reply(items.length ? items.map(r => {
-        const minutes = Math.ceil((r.due - ctx.now()) / 60000);
-        return `${r.id} · ${minutes > 0 ? `${minutes} menit lagi` : 'menunggu pengiriman'} · ${new Date(r.due).toISOString()}\n${r.text}`;
-      }).join('\n\n') : 'Tidak ada pengingat di chat ini.');
+      if (!items.length) return ctx.reply(`Tidak ada pengingat di chat ini.\nBuat pengingat: ${ctx.prefix}remind 15m Minum air`);
+      const lines = items.map((r, i) => {
+        const seconds = Math.ceil((r.due - ctx.now()) / 1000);
+        const unit = units.find(([size]) => seconds >= size);
+        const when = unit ? `${Math.floor(seconds / unit[0])} ${unit[1]} lagi` : 'menunggu pengiriman';
+        return `${i + 1}. ${r.text}\n${when} · ${dueTime.format(r.due)} UTC\nID: ${r.id}`;
+      });
+      return ctx.reply(`*Pengingat saya · ${items.length}*\n\n${lines.join('\n\n')}\n\nUbah waktu: ${ctx.prefix}remind move <id> 30m\nBatalkan: ${ctx.prefix}remind cancel <id>`);
     }
     if (op === 'move') {
       requireInput(args.length === 2 && /^[a-f0-9]{16}$/.test(args[0]), `Gunakan ${ctx.prefix}remind move <id> <durasi>.`);

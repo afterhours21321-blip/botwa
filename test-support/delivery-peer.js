@@ -23,7 +23,9 @@ function device(state) {
 
 export function network(config = {}, senderState) {
   const sender = device(senderState), recipient = device(), companion = device(), ownPhone = device();
-  const devices = new Map([[phone, recipient], [lid, recipient], [linked, companion], ['222:2@lid', companion], [self, ownPhone], [selfLid, ownPhone], ['999:3@lid', device()]]);
+  const ownCompanion = device();
+  const devices = new Map([[phone, recipient], [lid, recipient], [linked, companion], ['222:2@lid', companion], [self, ownPhone], [selfLid, ownPhone],
+    ['99:3@s.whatsapp.net', ownCompanion], ['999:3@lid', ownCompanion]]);
   sender.auth.creds.me = { id: '99:1@s.whatsapp.net', lid: selfLid };
   const ws = new EventEmitter(), ev = new EventEmitter(), sent = [], events = new EventEmitter();
   ev.buffer = ev.flush = () => {};
@@ -42,7 +44,7 @@ export function network(config = {}, senderState) {
     processingMutex: { mutex: work => work() }, upsertMessage: async () => {}, onUnexpectedError: e => events.emit('error', e),
     groupMetadata: async () => ({ addressingMode: 'pn', participants: [{ id: phone }] }),
     executeUSyncQuery: async ({ users }) => ({ list: users.map(({ id }) => ({ id, devices: { deviceList:
-      jidNormalizedUser(id) === self ? [{ id: 0 }, { id: 1, keyIndex: 1 }] : [{ id: 0 }, { id: 2, keyIndex: 2 }] } })) }),
+      [self, selfLid].includes(jidNormalizedUser(id)) ? [{ id: 0 }, { id: 1, keyIndex: 1 }, { id: 3, keyIndex: 3 }] : [{ id: 0 }, { id: 2, keyIndex: 2 }] } })) }),
     query: async request => {
       if (request.attrs.xmlns !== 'encrypt') throw new Error('Unexpected fixture IQ');
       const users = getBinaryNodeChildren(getBinaryNodeChild(request, 'key'), 'user');

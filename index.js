@@ -10,7 +10,6 @@ import { createReminderDelivery } from './lib/reminders.js';
 import { errorCode, log, protectSignalLogs } from './lib/log.js';
 import { createConnection } from './lib/connection.js';
 import { openSession } from './lib/session.js';
-import { createOutboundRetryCache } from './lib/outbound-retry.js';
 import { validateConfig, checkMediaSetup, checkStoragePaths } from './lib/preflight.js';
 import { UserError } from './lib/errors.js';
 
@@ -38,8 +37,7 @@ async function main() {
   const store = await openStore(path.resolve(config.dataFile));
   const { state, saveCreds } = await openSession(path.resolve(config.sessionDir));
   const runtime = createRuntime({ config, commands, store });
-  const outbound = createOutboundRetryCache({ log });
-  const maintenance = setInterval(() => { runtime.sweepPrivateCaches(); outbound.sweep(); }, 60000);
+  const maintenance = setInterval(() => runtime.sweepPrivateCaches(), 60000);
   maintenance.unref();
   const silent = pino({ level: 'silent' });
   const pairingPhone = process.env.BOT_PAIRING_PHONE?.trim();
@@ -47,7 +45,7 @@ async function main() {
   const connection = createConnection({ connect: () => {
     // Baileys sets me before the phone approves the code. Retry an unfinished link as a new registration.
     if (state.creds.pairingCode && !state.creds.registered && !state.creds.account) delete state.creds.me;
-    return makeWASocket({ auth: state, logger: silent, ...outbound.socketOptions });
+    return makeWASocket({ auth: state, logger: silent, ...runtime.socketOptions });
   }, saveCreds, pairingPhone,
     showPairingCode: code => console.log(`WhatsApp pairing code: ${code}`),
     delivery: createReminderDelivery(store, log), runtime, log, count: commands.size,

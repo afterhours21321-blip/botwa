@@ -23,8 +23,23 @@ export default [
   },
   {
     name: 'audiosticker', category: 'Media', description: 'Buat stiker WhatsApp dengan suara yang bisa diketuk (beta).', usage: '[--split|cancel]',
-    detail: 'Balas foto, lalu kirim MP3 dalam 5 menit. Bisa juga balas foto dengan dokumen MP3 ber-caption perintah ini. 12 MiB per file, hingga 30 detik dalam satu stiker. Pemutaran klip panjang bersifat eksperimental; gunakan --split untuk bagian hingga 10 detik. Ketuk ikon suara pada stiker untuk memutarnya.',
+    detail: 'Balas foto, lalu kirim MP3 dalam 5 menit (maks. 12 MiB). Bisa juga balas foto dengan dokumen MP3 ber-caption perintah ini. Audio utuh disertakan dalam satu stiker. Ketuk ikon suara untuk memutar; pemutaran klip panjang bergantung pada versi WhatsApp. Opsi --split membagi 30 detik pertama menjadi bagian hingga 10 detik.',
     execute: (sock, msg, args, ctx) => audioCommand(args, ctx)
+  },
+  {
+    name: 'mp3info', category: 'Media', description: 'Periksa durasi dan ukuran file MP3.',
+    detail: 'Balas MP3 dengan perintah ini atau gunakan sebagai caption dokumen MP3. Maksimal 12 MiB.',
+    async execute(sock, msg, args, ctx) {
+      const ref = mediaRef(ctx.parts) || mediaRef(ctx.quoted);
+      requireInput(!args.length && ref?.kind === 'mp3', `Balas audio MP3 dengan ${ctx.prefix}mp3info atau gunakan sebagai caption dokumen MP3.`);
+      await ctx.heavy(async () => {
+        const data = await ctx.services.readMedia(ref);
+        const { duration } = await checkAudio(data, 'audio/mpeg');
+        const seconds = Math.round(duration);
+        const clock = seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '< 1 detik';
+        await ctx.reply(`*Info MP3*\nDurasi: ${clock}\nUkuran: ${Math.ceil(data.length / 1024)} KiB\n\nBuat stiker suara: ${ctx.prefix}menu audiosticker`);
+      });
+    }
   },
   {
     name: 'stickersound', category: 'Media', description: 'Ambil klip audio dari stiker suara yang dibalas.',
