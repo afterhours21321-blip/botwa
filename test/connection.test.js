@@ -41,6 +41,19 @@ test('retry has one owner, backs off up to a cap, resets on open, and detaches s
   await h.manager.stop(); h.manager.start(); assert.equal(h.scheduled.size, 0);
 });
 
+test('phone pairing requests one code per socket and ignores a late result after reconnect', async () => {
+  const codes = [], numbers = [];
+  const h = harness({ pairingPhone: '12025550123', showPairingCode: code => codes.push(code) });
+  h.manager.start();
+  let finish;
+  h.sockets[0].requestPairingCode = number => { numbers.push(number); return new Promise(resolve => { finish = resolve; }); };
+  h.update({ qr: 'first' }); h.update({ qr: 'rotation' }); h.close(408); h.next();
+  h.sockets[1].requestPairingCode = async number => { numbers.push(number); return 'new-code'; };
+  h.update({ qr: 'new' }); finish('stale-code'); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(numbers, ['12025550123', '12025550123']); assert.deepEqual(codes, ['new-code']);
+  await h.manager.stop();
+});
+
 test('a socket construction failure inside a retry does not strand the service', async () => {
   let attempts = 0;
   const ev = new EventEmitter();

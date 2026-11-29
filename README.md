@@ -21,6 +21,8 @@ Gunakan `.menu cari suara` (atau `!menu search suara`) untuk mencari nama, kateg
 
 ### Koneksi dan pemulihan
 
+Di Railway, pasang volume layanan di `/data` dan set `BOT_SESSION_DIR=/data/session` serta `BOT_DATA_FILE=/data/bot.json`. Untuk menautkan tanpa terminal, set `BOT_PAIRING_PHONE` ke nomor WhatsApp bot (kode negara dan angka saja), lalu deploy. Masukkan `WhatsApp pairing code` terbaru dari **Deploy Logs** di WhatsApp → Perangkat tertaut → Tautkan perangkat → Tautkan dengan nomor telepon. Jangan bagikan kodenya. Setelah `connection.open`, variabel nomor boleh dihapus; sesi tetap di volume.
+
 - Gangguan jaringan dicoba ulang dengan jeda bertambah hingga satu menit. Log `connection.retry` memuat kategori, nomor upaya (`count`), dan jeda (`ms`). `restartRequired` untuk proses pairing dicoba ulang dengan jeda awal lebih pendek.
 - `connection.terminal.error`: periksa `result`. Untuk `connection_replaced`, pastikan hanya satu proses yang menggunakan sesi. Untuk `forbidden`, `logged_out`, `multidevice_mismatch`, atau `bad_session`, periksa akun/perangkat tertaut sebelum memulai kembali. Bot tidak melakukan logout atau menghapus sesi untuk pemulihan.
 - `session_invalid` saat startup berarti file kredensial tidak bisa digunakan atau hilang dari direktori yang sudah berisi file. `session.save.error` berarti penulisan gagal. Hentikan instance lain, periksa izin dan ruang disk, lalu gunakan cadangan yang diketahui baik jika perlu. Jangan menimpa satu-satunya salinan.

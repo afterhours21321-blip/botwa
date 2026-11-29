@@ -42,7 +42,14 @@ async function main() {
   const maintenance = setInterval(() => { runtime.sweepPrivateCaches(); outbound.sweep(); }, 60000);
   maintenance.unref();
   const silent = pino({ level: 'silent' });
-  const connection = createConnection({ connect: () => makeWASocket({ auth: state, logger: silent, ...outbound.socketOptions }), saveCreds,
+  const pairingPhone = process.env.BOT_PAIRING_PHONE?.trim();
+  if (pairingPhone && !/^[1-9]\d{6,14}$/.test(pairingPhone)) throw new UserError('Gunakan nomor internasional tanpa tanda +.', 'pairing_phone_invalid');
+  const connection = createConnection({ connect: () => {
+    // Baileys sets me before the phone approves the code. Retry an unfinished link as a new registration.
+    if (state.creds.pairingCode && !state.creds.registered && !state.creds.account) delete state.creds.me;
+    return makeWASocket({ auth: state, logger: silent, ...outbound.socketOptions });
+  }, saveCreds, pairingPhone,
+    showPairingCode: code => console.log(`WhatsApp pairing code: ${code}`),
     delivery: createReminderDelivery(store, log), runtime, log, count: commands.size,
     showQR: qr => { if (process.stdout.isTTY) qrcode.generate(qr, { small: true }); },
     onTerminal: () => { clearInterval(maintenance); process.exitCode = 1; } });
