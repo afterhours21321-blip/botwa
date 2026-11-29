@@ -1,0 +1,171 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateWAMessageContent } from '@whiskeysockets/baileys';
+import { fixture, quote, admin, alice, bob, bot, group, otherGroup } from '../test-support/bot.js';
+import { openStore } from '../lib/store.js';
+
+test('existing prefixes, live-only routing, duplicate suppression and paginated menu', async t => {
+  const f = await fixture(t);
+  const original = f.incoming('!PING');
+  await f.runtime.upsert(f.sock, { type: 'append', messages: [original] });
+  await f.runtime.upsert(f.sock, { type: 'notify', messages: [original, original, f.incoming('.ping', bot),
+    f.incoming('.ping', alice, 'status@broadcast'), f.incoming('.ping', alice, '1@newsletter'), f.incoming('.ping', alice, group, { fromMe: true })] });
+  assert.deepEqual(f.sent.map(m => m.payload.text), ['Pong!']);
+  assert.match((await f.send('!menu'))[0].text, /!menu 1/);
+  f.advance(1000);
+  assert.match((await f.send('!menu 1'))[0].text, /!ping/);
+  f.advance(1000);
+  assert.match((await f.send('!menu media'))[0].text, /Menu\* › Media/);
+  f.advance(1000);
+  assert.match((await f.send('!menu audiosticker'))[0].text, /5 menit/);
+  f.advance(1000);
+  assert.match((await f.send('!menu 500'))[0].text, /tidak ditemukan/);
+  assert.match((await f.send('.info'))[0].text, /Baileys/);
+});
+
+test('group permissions resolve devices and LIDs from metadata and native polls have real selectable options', async t => {
+  const f = await fixture(t);
+  assert.match((await f.send('.members', alice, alice))[0].text, /hanya untuk grup/);
+  assert.match((await f.send('.members'))[0].text, /4/);
+  assert.match((await f.send('.groupinfo'))[0].text, /Klub[\s\S]*Admin: 2/);
+  assert.match((await f.send('.mentionall Hai'))[0].text, /Hanya admin/);
+  const all = await f.send('.mentionall Hai', '111:2@lid');
+  assert.deepEqual(all[0].mentions, [admin, alice, bob, bot]);
+  assert.match(all[0].text, /Hai/);
+  f.members[0].admin = null;
+  const metadata = await f.sock.groupMetadata(group);
+  f.sock.groupMetadata = async () => ({ ...metadata, owner: admin });
+  assert.match((await f.send('.welcome on', admin))[0].text, /Hanya admin/);
+  const [poll] = await f.send('.poll Makan? | Nasi | Roti');
+  const native = await generateWAMessageContent(poll, {});
+  assert.deepEqual(native.pollCreationMessageV3.options.map(o => o.optionName), ['Nasi', 'Roti']);
+  assert.equal(native.pollCreationMessageV3.selectableOptionsCount, 1);
+  assert.equal(native.messageContextInfo.messageSecret.length, 32);
+  assert.match((await f.send('.poll Makan? | Nasi | NASI'))[0].text, /berbeda/);
+});
+
+test('anti-spam counts non-command media, command bursts and stickers before dispatch; action once per window', async t => {
+  const f = await fixture(t, { antiSpam: { enabled: true, flood: 4, commands: 2, stickers: 2, window: 5, cooldown: 10 } });
+  assert.match((await f.send('.antispam off', bob))[0].text, /Hanya admin/);
+  assert.match((await f.send('.antispam set action delete', admin))[0].text, /disimpan/);
+  const sticker = { stickerMessage: { mimetype: 'image/webp' } };
+  await f.send(sticker); await f.send(sticker);
+  const blocked = await f.send(sticker);
+  assert.ok(blocked[0].delete.id); assert.match(blocked[1].text, /stiker beruntun/);
+  assert.deepEqual(await f.send('.ping'), []);
+  assert.equal((await f.send('.ping', alice, otherGroup))[0].text, 'Pong!');
+  f.advance(11000);
+  assert.match((await f.send('.antispam set action kick', admin))[0].text, /disimpan/);
+  await f.send('!unknown'); await f.send('!ping');
+  assert.match((await f.send('!info'))[0].text, /perintah beruntun/);
+  assert.deepEqual(f.removals, [[group, [alice], 'remove']]);
+  f.advance(11000);
+  f.members.find(p => p.id === bot).admin = null;
+  for (let i = 0; i < 4; i++) assert.deepEqual(await f.send({ imageMessage: {} }), []);
+  assert.match((await f.send('lagi'))[0].text, /pesan beruntun[\s\S]*akses admin bot/);
+  assert.equal(f.removals.length, 1);
+  for (let i = 0; i < 6; i++) assert.equal((await f.send('.ping', admin))[0].text, 'Pong!');
+  assert.match((await f.send('.antispam set cooldown 99999', admin))[0].text, /1–3600/);
+  await f.send('.antispam off', admin);
+  assert.equal((await f.send('.ping'))[0].text, 'Pong!');
+});
+
+test('cooldowns are per command, person and chat and give one notice per interval', async t => {
+  const f = await fixture(t, { config: { cooldownSeconds: 3 } });
+  assert.equal((await f.send('.ping'))[0].text, 'Pong!');
+  assert.match((await f.send('!ping'))[0].text, /3 detik/);
+  assert.deepEqual(await f.send('.ping'), []);
+  assert.equal((await f.send('.ping', bob))[0].text, 'Pong!');
+  assert.equal((await f.send('.ping', alice, otherGroup))[0].text, 'Pong!');
+  assert.match((await f.send('!info'))[0].text, /Baileys/);
+  f.advance(3000);
+  assert.equal((await f.send('.ping'))[0].text, 'Pong!');
+});
+
+test('private floods trigger a cooldown without requesting group metadata or attempting a group action', async t => {
+  const f = await fixture(t, { antiSpam: { enabled: true, flood: 2, cooldown: 5, action: 'kick' } });
+  f.sock.groupMetadata = () => assert.fail('private chat');
+  await f.send('one', alice, alice); await f.send('two', alice, alice);
+  assert.match((await f.send('three', alice, alice))[0].text, /pesan beruntun/);
+  assert.deepEqual(await f.send('.ping', alice, alice), []);
+  f.advance(5100);
+  assert.equal((await f.send('.ping', alice, alice))[0].text, 'Pong!');
+  assert.deepEqual(f.removals, []);
+});
+
+test('literal keyword replies and reactions can be edited, persisted and deleted without leaking across chats', async t => {
+  const f = await fixture(t);
+  assert.match((await f.send('.autoreply add c++ | awal'))[0].text, /Hanya admin/);
+  await f.send('.autoreply add c++ | awal', admin);
+  await f.send('.autoreply add C++ | baru', admin);
+  await f.send('.autoreact add c++ | 👩🏽‍💻', admin);
+  assert.match((await f.send('.autoreact add c++ | 🎂🎂', admin))[0].text, /satu emoji/);
+  assert.deepEqual(await f.send('CC++'), []);
+  const match = await f.send('Pakai C++!');
+  assert.equal(match[0].text, 'baru'); assert.equal(match[1].react.text, '👩🏽‍💻'); assert.equal(match[1].react.key.participant, alice);
+  assert.deepEqual(await f.send('c++', alice, otherGroup), []);
+  assert.deepEqual(await f.send('c++'), []);
+  assert.deepEqual((await openStore(f.file)).settings(group).replies, [{ key: 'c++', value: 'baru' }]);
+  f.advance(5000);
+  assert.deepEqual(await f.send('.unknown c++'), []);
+  await f.send('.autoreply del c++', admin); await f.send('.autoreact del c++', admin);
+  assert.deepEqual(await f.send('c++'), []);
+  await f.send('.autoreply add halo | pribadi', alice, alice);
+  assert.equal((await f.send('Halo!', alice, alice))[0].text, 'pribadi');
+});
+
+test('participant events honor per-group settings, action, mentions and templates', async t => {
+  const f = await fixture(t);
+  await f.send('.welcome on Selamat {user} di {group}!', admin);
+  await f.send('.goodbye on Dah {user}', admin);
+  const event = { id: group, participants: [alice, bob, bot], action: 'add' };
+  await f.runtime.participants(f.sock, event);
+  assert.deepEqual(f.sent.at(-1).payload, { text: 'Selamat @22, @33 di Klub!', mentions: [alice, bob] });
+  await f.runtime.participants(f.sock, { ...event, action: 'remove' });
+  assert.match(f.sent.at(-1).payload.text, /Dah @22/);
+  await f.send('.welcome off', admin);
+  const before = f.sent.length;
+  for (const change of [{}, { action: 'promote' }, { id: otherGroup }]) await f.runtime.participants(f.sock, { ...event, ...change });
+  assert.equal(f.sent.length, before);
+});
+
+test('AFK responds to actual mentions and replies, throttles notices and clears on return', async t => {
+  const f = await fixture(t);
+  await f.send('.afk sedang rapat', '222@lid', group, { participantPn: alice });
+  const mention = { extendedTextMessage: { text: 'halo', contextInfo: { mentionedJid: [alice] } } };
+  assert.match((await f.send(mention, bob))[0].text, /sedang rapat/);
+  assert.deepEqual(await f.send(mention, bob), []);
+  assert.deepEqual(await f.send('@22', admin), []);
+  const [notice] = await f.send(quote('kapan?', { conversation: 'sebelumnya' }, { participant: '222@lid' }), admin);
+  assert.deepEqual(notice.mentions, ['222@lid']);
+  assert.match((await f.send({ stickerMessage: {} }, alice))[0].text, /kembali/);
+  f.advance(61000);
+  assert.deepEqual(await f.send(mention, bob), []);
+  await f.send('.afk'); assert.match((await f.send('.back'))[0].text, /dinonaktifkan/);
+  await f.send('.afk istirahat', alice, alice);
+  assert.match((await f.send(quote('halo', { conversation: 'x' }, { participant: '222@lid' }), bob))[0].text, /istirahat/);
+  assert.match((await f.send('kembali', '222@lid'))[0].text, /dinonaktifkan/);
+});
+
+test('guessing, trivia and RPS are playable and isolated by player and chat', async t => {
+  const f = await fixture(t);
+  await f.send('.guess');
+  assert.match((await f.send('.guess 2', bob))[0].text, /Mulai permainan/);
+  let low = 1, high = 100, won = false;
+  for (let i = 0; i < 7; i++) {
+    f.advance(1100);
+    const guess = Math.floor((low + high) / 2);
+    const [{ text }] = await f.send(`.guess ${guess}`);
+    if (text.includes('Benar')) { won = true; break; }
+    if (text.includes('Lebih besar')) low = guess + 1; else high = guess - 1;
+  }
+  assert.ok(won);
+  assert.match((await f.send('.trivia'))[0].text, /A\.[\s\S]+D\./);
+  assert.match((await f.send('.trivia B', alice, otherGroup))[0].text, /Mulai kuis/);
+  f.advance(1000);
+  assert.match((await f.send('.trivia B'))[0].text, /Benar|Jawaban yang benar/);
+  assert.match((await f.send('.rps rock'))[0].text, /Kamu: batu · Bot:/);
+  assert.match((await f.send('.rps 4'))[0].text, /Pilih batu/);
+  await f.send('.guess'); f.advance(300001);
+  assert.match((await f.send('.guess 10'))[0].text, /Mulai permainan/);
+});

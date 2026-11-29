@@ -1,0 +1,274 @@
+diff --git a/node_modules/@whiskeysockets/baileys/WAProto/WAProto.proto b/node_modules/@whiskeysockets/baileys/WAProto/WAProto.proto
+index 1760a21..0609ff3 100644
+--- a/node_modules/@whiskeysockets/baileys/WAProto/WAProto.proto
++++ b/node_modules/@whiskeysockets/baileys/WAProto/WAProto.proto
+@@ -1764,2 +1764,3 @@ message Message {
+     optional MessageHistoryNotice messageHistoryNotice = 102;
++    optional FutureProofMessage audioStickerMessage = 134;
+     message AlbumMessage {
+@@ -2971,2 +2972,5 @@ message Message {
+     message StickerMessage {
++        oneof audio {
++            AudioMessage audioMessage = 26;
++        }
+         optional string url = 1;
+diff --git a/node_modules/@whiskeysockets/baileys/WAProto/index.d.ts b/node_modules/@whiskeysockets/baileys/WAProto/index.d.ts
+index 519f533..8a2c444 100644
+--- a/node_modules/@whiskeysockets/baileys/WAProto/index.d.ts
++++ b/node_modules/@whiskeysockets/baileys/WAProto/index.d.ts
+@@ -18594,2 +18594,3 @@ export namespace proto {
+         messageHistoryNotice?: (proto.Message.IMessageHistoryNotice|null);
++        audioStickerMessage?: (proto.Message.IFutureProofMessage|null);
+     }
+@@ -18862,2 +18863,3 @@ export namespace proto {
+         public messageHistoryNotice?: (proto.Message.IMessageHistoryNotice|null);
++        public audioStickerMessage?: (proto.Message.IFutureProofMessage|null);
+ 
+@@ -33973,2 +33975,3 @@ export namespace proto {
+         interface IStickerMessage {
++            audioMessage?: (proto.Message.IAudioMessage|null);
+ 
+@@ -34037,2 +34040,4 @@ export namespace proto {
+         class StickerMessage implements IStickerMessage {
++            public audioMessage?: (proto.Message.IAudioMessage|null);
++            public audio?: "audioMessage";
+ 
+diff --git a/node_modules/@whiskeysockets/baileys/WAProto/index.js b/node_modules/@whiskeysockets/baileys/WAProto/index.js
+index f248710..0afd55b 100644
+--- a/node_modules/@whiskeysockets/baileys/WAProto/index.js
++++ b/node_modules/@whiskeysockets/baileys/WAProto/index.js
+@@ -57195,2 +57195,3 @@ export const proto = $root.proto = (() => {
+         Message.prototype.messageHistoryNotice = null;
++        Message.prototype.audioStickerMessage = null;
+ 
+@@ -57911,2 +57912,4 @@ export const proto = $root.proto = (() => {
+                 $root.proto.Message.MessageHistoryNotice.encode(message.messageHistoryNotice, writer.uint32(/* id 102, wireType 2 =*/818).fork()).ldelim();
++            if (message.audioStickerMessage != null && Object.hasOwnProperty.call(message, "audioStickerMessage"))
++                $root.proto.Message.FutureProofMessage.encode(message.audioStickerMessage, writer.uint32(1074).fork()).ldelim();
+             return writer;
+@@ -58289,2 +58292,6 @@ export const proto = $root.proto = (() => {
+                     }
++                case 134: {
++                        message.audioStickerMessage = $root.proto.Message.FutureProofMessage.decode(reader, reader.uint32());
++                        break;
++                    }
+                 default:
+@@ -59010,2 +59017,6 @@ export const proto = $root.proto = (() => {
+             }
++            if (message.audioStickerMessage != null) {
++                const error = $root.proto.Message.FutureProofMessage.verify(message.audioStickerMessage);
++                if (error) return "audioStickerMessage." + error;
++            }
+             return null;
+@@ -59452,2 +59463,4 @@ export const proto = $root.proto = (() => {
+             }
++            if (object.audioStickerMessage != null)
++                message.audioStickerMessage = $root.proto.Message.FutureProofMessage.fromObject(object.audioStickerMessage);
+             return message;
+@@ -59898,2 +59911,4 @@ export const proto = $root.proto = (() => {
+             }
++            if (message.audioStickerMessage != null && Object.hasOwnProperty.call(message, "audioStickerMessage"))
++                object.audioStickerMessage = $root.proto.Message.FutureProofMessage.toObject(message.audioStickerMessage, options);
+             return object;
+@@ -104905,2 +104920,6 @@ export const proto = $root.proto = (() => {
+             StickerMessage.prototype.accessibilityLabel = null;
++            StickerMessage.prototype.audioMessage = null;
++            Object.defineProperty(StickerMessage.prototype, "audio", {
++                get: $util.oneOfGetter(["audioMessage"]), set: $util.oneOfSetter(["audioMessage"])
++            });
+ 
+@@ -105093,2 +105112,4 @@ export const proto = $root.proto = (() => {
+                     writer.uint32(/* id 22, wireType 2 =*/178).string(message.accessibilityLabel);
++                if (message.audioMessage != null && Object.hasOwnProperty.call(message, "audioMessage"))
++                    $root.proto.Message.AudioMessage.encode(message.audioMessage, writer.uint32(210).fork()).ldelim();
+                 return writer;
+@@ -105207,2 +105228,6 @@ export const proto = $root.proto = (() => {
+                         }
++                    case 26: {
++                            message.audioMessage = $root.proto.Message.AudioMessage.decode(reader, reader.uint32());
++                            break;
++                        }
+                     default:
+@@ -105242,2 +105267,6 @@ export const proto = $root.proto = (() => {
+                     return "object expected";
++                if (message.audioMessage != null) {
++                    const error = $root.proto.Message.AudioMessage.verify(message.audioMessage);
++                    if (error) return "audioMessage." + error;
++                }
+                 let properties = {};
+@@ -105361,2 +105390,4 @@ export const proto = $root.proto = (() => {
+                 let message = new $root.proto.Message.StickerMessage();
++                if (object.audioMessage != null)
++                    message.audioMessage = $root.proto.Message.AudioMessage.fromObject(object.audioMessage);
+                 if (object.url != null)
+@@ -105456,2 +105487,6 @@ export const proto = $root.proto = (() => {
+                 let object = {};
++                if (message.audioMessage != null && Object.hasOwnProperty.call(message, "audioMessage")) {
++                    object.audioMessage = $root.proto.Message.AudioMessage.toObject(message.audioMessage, options);
++                    if (options.oneofs) object.audio = "audioMessage";
++                }
+                 if (message.url != null && message.hasOwnProperty("url")) {
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
+index 38bb9e0..9b20d55 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js
+@@ -6,3 +6,3 @@ import { aggregateMessageKeysNotFromMe, assertMediaContent, bindWaitForEvent, de
+ import { getUrlInfo } from '../Utils/link-preview.js';
+-import { areJidsSameUser, getBinaryNodeChild, getBinaryNodeChildren, isJidGroup, isJidUser, jidDecode, jidEncode, jidNormalizedUser, S_WHATSAPP_NET } from '../WABinary/index.js';
++import { getBinaryNodeChild, getBinaryNodeChildren, isJidGroup, isJidUser, jidDecode, jidEncode, jidNormalizedUser, S_WHATSAPP_NET } from '../WABinary/index.js';
+ import { USyncQuery, USyncUser } from '../WAUSync/index.js';
+@@ -119,9 +119,8 @@ export const makeMessagesSocket = (config) => {
+         for (let jid of jids) {
+-            const user = jidDecode(jid)?.user;
+             jid = jidNormalizedUser(jid);
+             if (useCache) {
+-                const devices = userDevicesCache.get(user);
++                const devices = userDevicesCache.get(jid);
+                 if (devices) {
+                     deviceResults.push(...devices);
+-                    logger.trace({ user }, 'using cache for devices');
++                    logger.trace('using cache for devices');
+                 }
+@@ -136,3 +135,3 @@ export const makeMessagesSocket = (config) => {
+         if (!toFetch.length) {
+-            return deviceResults;
++            return ignoreZeroDevices ? deviceResults.filter(d => d.device !== 0) : deviceResults;
+         }
+@@ -144,14 +143,11 @@ export const makeMessagesSocket = (config) => {
+         if (result) {
+-            const extracted = extractDeviceJids(result?.list, authState.creds.me.id, ignoreZeroDevices);
+-            const deviceMap = {};
+-            for (const item of extracted) {
+-                deviceMap[item.user] = deviceMap[item.user] || [];
+-                deviceMap[item.user]?.push(item);
+-                deviceResults.push(item);
+-            }
+-            for (const key in deviceMap) {
+-                userDevicesCache.set(key, deviceMap[key]);
++            for (const row of result.list) {
++                const address = jidNormalizedUser(row.id);
++                const { server } = jidDecode(address);
++                const devices = extractDeviceJids([row], authState.creds.me.id, false).map(d => ({ ...d, server }));
++                if (devices.length) userDevicesCache.set(address, devices);
++                deviceResults.push(...devices);
+             }
+         }
+-        return deviceResults;
++        return ignoreZeroDevices ? deviceResults.filter(d => d.device !== 0) : deviceResults;
+     };
+@@ -255,2 +251,5 @@ export const makeMessagesSocket = (config) => {
+         const meId = authState.creds.me.id;
++        const mePn = jidNormalizedUser(meId);
++        const meLid = jidNormalizedUser(authState.creds.me.lid);
++        const isOwnDevice = jid => jidNormalizedUser(jid) === mePn || (!!meLid && jidNormalizedUser(jid) === meLid);
+         let shouldIncludeDeviceIdentity = false;
+@@ -284,4 +283,3 @@ export const makeMessagesSocket = (config) => {
+             }
+-            const { user, device } = jidDecode(participant.jid);
+-            devices.push({ user, device });
++            devices.push(jidDecode(participant.jid));
+         }
+@@ -365,3 +363,3 @@ export const makeMessagesSocket = (config) => {
+                 for (const { user, device } of devices) {
+-                    const jid = jidEncode(user, groupData?.addressingMode === 'lid' ? 'lid' : 's.whatsapp.net', device);
++                    const jid = participant?.jid || jidEncode(user, groupData?.addressingMode === 'lid' ? 'lid' : 's.whatsapp.net', device);
+                     if (!senderKeyMap[jid] || !!participant) {
+@@ -389,3 +387,3 @@ export const makeMessagesSocket = (config) => {
+                     tag: 'enc',
+-                    attrs: { v: '2', type: 'skmsg' },
++                    attrs: { v: '2', type: 'skmsg', ...(message.audioStickerMessage && { mediatype: 'sticker' }) },
+                     content: ciphertext
+@@ -395,7 +393,6 @@ export const makeMessagesSocket = (config) => {
+             else {
+-                const { user: meUser } = jidDecode(meId);
+                 if (!participant) {
+-                    devices.push({ user });
+-                    if (user !== meUser) {
+-                        devices.push({ user: meUser });
++                    devices.push(jidDecode(destinationJid));
++                    if (!isOwnDevice(destinationJid)) {
++                        devices.push(jidDecode(mePn));
+                     }
+@@ -409,5 +406,6 @@ export const makeMessagesSocket = (config) => {
+                 const otherJids = [];
+-                for (const { user, device } of devices) {
+-                    const isMe = user === meUser;
+-                    const jid = jidEncode(isMe && isLid ? authState.creds?.me?.lid.split(':')[0] || user : user, isLid ? 'lid' : 's.whatsapp.net', device);
++                for (const device of devices) {
++                    const source = participant?.jid || jidEncode(device.user, device.server, device.device);
++                    const isMe = isOwnDevice(source);
++                    const jid = !participant && isMe && isLid && meLid ? jidEncode(jidDecode(meLid).user, 'lid', device.device) : source;
+                     if (isMe) {
+@@ -461,3 +459,3 @@ export const makeMessagesSocket = (config) => {
+                 }
+-                else if (areJidsSameUser(participant.jid, meId)) {
++                else if (isOwnDevice(participant.jid)) {
+                     stanza.attrs.to = participant.jid;
+@@ -486,2 +484,5 @@ export const makeMessagesSocket = (config) => {
+             logger.debug({ msgId }, `sending message to ${participants.length} devices`);
++            if (!isStatus && additionalAttributes?.category !== 'peer') {
++                config.rememberOutgoingMessage?.({ remoteJid: destinationJid, fromMe: true, id: msgId }, message);
++            }
+             await sendNode(stanza);
+@@ -491,2 +492,3 @@ export const makeMessagesSocket = (config) => {
+     const getMessageType = (message) => {
++        if (message.audioStickerMessage) return 'media';
+         if (message.pollCreationMessage || message.pollCreationMessageV2 || message.pollCreationMessageV3) {
+@@ -497,2 +499,3 @@ export const makeMessagesSocket = (config) => {
+     const getMediaType = (message) => {
++        if (message.audioStickerMessage) return 'sticker';
+         if (message.imageMessage) {
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Types/Socket.d.ts b/node_modules/@whiskeysockets/baileys/lib/Types/Socket.d.ts
+index bf80abe..3b47e18 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Types/Socket.d.ts
++++ b/node_modules/@whiskeysockets/baileys/lib/Types/Socket.d.ts
+@@ -117,2 +117,3 @@ export type SocketConfig = {
+     getMessage: (key: proto.IMessageKey) => Promise<proto.IMessage | undefined>;
++    rememberOutgoingMessage?: (key: proto.IMessageKey, message: proto.IMessage) => void;
+     /** cached group metadata, use to prevent redundant requests to WA & speed up msg sending */
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js b/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js
+index 29650c7..28bfb51 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js
+@@ -9,2 +9,3 @@ import { join } from 'path';
+ import { Readable, Transform } from 'stream';
++import { finished } from 'node:stream/promises';
+ import { URL } from 'url';
+@@ -348,2 +349,3 @@ export const encryptedStream = async (media, mediaType, { logger, saveOriginalFi
+         originalFileStream?.end?.();
++        await Promise.all([encFileWriteStream, originalFileStream].filter(Boolean).map(output => finished(output, { cleanup: true })));
+         stream.destroy();
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/messages.js b/node_modules/@whiskeysockets/baileys/lib/Utils/messages.js
+index c6cc439..ff47b2e 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Utils/messages.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Utils/messages.js
+@@ -578,2 +578,3 @@ export const normalizeMessageContent = (content) => {
+         return (message?.ephemeralMessage ||
++            message?.audioStickerMessage ||
+             message?.viewOnceMessage ||
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/use-multi-file-auth-state.js b/node_modules/@whiskeysockets/baileys/lib/Utils/use-multi-file-auth-state.js
+index dc8182c..d30f4e0 100644
+--- a/node_modules/@whiskeysockets/baileys/lib/Utils/use-multi-file-auth-state.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Utils/use-multi-file-auth-state.js
+@@ -48,3 +48,5 @@ export const useMultiFileAuthState = async (folder) => {
+                     const data = await readFile(filePath, { encoding: 'utf-8' });
+-                    return JSON.parse(data, BufferJSON.reviver);
++                    const value = JSON.parse(data, BufferJSON.reviver);
++                    if (value == null) throw new Error('Empty auth record');
++                    return value;
+                 }
+@@ -56,3 +58,4 @@ export const useMultiFileAuthState = async (folder) => {
+         catch (error) {
+-            return null;
++            if (error.code === 'ENOENT') return null;
++            throw Object.assign(new Error('Cannot read stored auth record'), { code: 'SESSION_RECORD_INVALID' });
+         }
+@@ -85,3 +88,7 @@ export const useMultiFileAuthState = async (folder) => {
+     }
+-    const fixFileName = (file) => file?.replace(/\//g, '__')?.replace(/:/g, '-');
++    const fixFileName = (file) => {
++        if (typeof file !== 'string' || file.includes('\\') || file.includes('\0'))
++            throw Object.assign(new Error('Invalid auth record name'), { code: 'SESSION_RECORD_INVALID' });
++        return file.replaceAll('/', '__').replaceAll(':', '-');
++    };
+     const creds = (await readData('creds.json')) || initAuthCreds();
