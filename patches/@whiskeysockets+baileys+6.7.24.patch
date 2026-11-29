@@ -231,6 +231,29 @@ index bf80abe..3b47e18 100644
      getMessage: (key: proto.IMessageKey) => Promise<proto.IMessage | undefined>;
 +    rememberOutgoingMessage?: (key: proto.IMessageKey, message: proto.IMessage) => void;
      /** cached group metadata, use to prevent redundant requests to WA & speed up msg sending */
+diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/decode-wa-message.js b/node_modules/@whiskeysockets/baileys/lib/Utils/decode-wa-message.js
+--- a/node_modules/@whiskeysockets/baileys/lib/Utils/decode-wa-message.js
++++ b/node_modules/@whiskeysockets/baileys/lib/Utils/decode-wa-message.js
+@@ -2,3 +2,3 @@
+ import { proto } from '../../WAProto/index.js';
+-import { areJidsSameUser, isJidBroadcast, isJidGroup, isJidMetaIa, isJidNewsletter, isJidStatusBroadcast, isJidUser, isLidUser } from '../WABinary/index.js';
++import { isJidBroadcast, isJidGroup, isJidMetaIa, isJidNewsletter, isJidStatusBroadcast, isJidUser, isLidUser, jidNormalizedUser } from '../WABinary/index.js';
+ import { unpadRandomMax16 } from './generics.js';
+@@ -33,4 +33,4 @@ export function decodeMessageNode(stanza, meId, meLid) {
+     const recipient = stanza.attrs.recipient;
+-    const isMe = (jid) => areJidsSameUser(jid, meId);
+-    const isMeLid = (jid) => areJidsSameUser(jid, meLid);
++    const isMe = (jid) => !!meId && jidNormalizedUser(jid) === jidNormalizedUser(meId);
++    const isMeLid = (jid) => !!meLid && jidNormalizedUser(jid) === jidNormalizedUser(meLid);
+     if (isJidUser(from) || isLidUser(from)) {
+@@ -163,2 +163,7 @@ export const decryptMessageNode = (stanza, meId, meLid, repository, logger) => {
+                         let msg = proto.Message.decode(e2eType !== 'plaintext' ? unpadRandomMax16(msgBuffer) : msgBuffer);
++                        // A synced phone send may carry its chat address only inside the encrypted device copy.
++                        if (fullMessage.key.fromMe && !stanza.attrs.recipient && !stanza.attrs.participant &&
++                            (isJidUser(author) || isLidUser(author)) && (e2eType === 'msg' || e2eType === 'pkmsg') && msg.deviceSentMessage?.destinationJid) {
++                            fullMessage.key.remoteJid = msg.deviceSentMessage.destinationJid;
++                        }
+                         msg = msg.deviceSentMessage?.message || msg;
 diff --git a/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js b/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js
 index 29650c7..28bfb51 100644
 --- a/node_modules/@whiskeysockets/baileys/lib/Utils/messages-media.js

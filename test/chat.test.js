@@ -75,7 +75,7 @@ test('self chat recognizes the live linked identity and recent phone deliveries,
     ...f.incoming(text, bot, jid, { fromMe: true }), messageTimestamp: timestamp
   });
   const ping = incoming('.ping');
-  await receive('append', incoming('.ping', lid, start - 1), incoming('.ping', alice), incoming('.ping', group), ping);
+  await receive('append', incoming('.ping', lid, start - 1), incoming('.ping', alice, start - 1), incoming('.ping', group), ping);
   await receive('notify', ping);
   assert.deepEqual(f.sent.map(m => [m.jid, m.payload.text]), [[lid, 'Pong!']]);
   f.advance(300000);
@@ -95,6 +95,26 @@ test('self chat recognizes the live linked identity and recent phone deliveries,
   await receive('notify', incoming('.autoreply add halo | Hai juga!', bot), incoming('halo', lid));
   assert.deepEqual(f.sent.slice(2).map(m => m.payload.text), ['Aturan disimpan.', 'Hai juga!']);
   assert.deepEqual(await f.send('tes', alice, alice), []);
+});
+
+test('outgoing DM commands belong to the phone user; conversation, bot echoes and group sends stay silent', async t => {
+  const f = await fixture(t);
+  const own = (text, jid = alice) => f.send(text, bot, jid, { fromMe: true });
+  await f.send('.remind 15m tugas kontak', alice, alice);
+  await own('.remind 15m tugas saya');
+  const [mine] = await own('.remind list');
+  assert.match(mine.text, /tugas saya/); assert.doesNotMatch(mine.text, /tugas kontak/);
+  assert.doesNotMatch((await f.send('.remind list', alice, alice))[0].text, /tugas saya/);
+  assert.doesNotMatch((await own('.remind list', bob))[0].text, /tugas saya/);
+  await own('.autoreply add halo | .ping');
+  assert.deepEqual(await own('halo'), []);
+  assert.equal((await f.send('halo', alice, alice))[0].text, '.ping');
+  const echo = f.incoming('.ping', bot, alice, { fromMe: true });
+  f.runtime.socketOptions.rememberOutgoingMessage(echo.key, echo.message);
+  const before = f.sent.length;
+  await f.runtime.upsert(f.sock, { type: 'notify', messages: [echo] });
+  assert.equal(f.sent.length, before);
+  assert.deepEqual(await own('.ping', group), []);
 });
 
 test('anti-spam counts non-command media, command bursts and stickers before dispatch; action once per window', async t => {

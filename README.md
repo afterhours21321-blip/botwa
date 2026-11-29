@@ -13,7 +13,12 @@ npm test
 npm start
 ```
 
-Bot menggunakan sesi Baileys di `session/`. Untuk pemasangan baru, jalankan dari terminal interaktif dan pindai QR. Setelah `connection.open`, buka **Kirim pesan ke diri sendiri** di ponsel dengan nomor yang ditautkan. Kirim `tes` untuk mendapatkan balasan atau `.ping` untuk `Pong!`. Di log, `.ping` yang diproses di chat sendiri menampilkan `command.done` dengan `scope: self`. Perintah dari akun lain tetap bisa dipakai di DM atau grup. Pesan yang kamu kirim dari nomor bot ke orang lain atau ke grup tidak memicu perintah.
+Bot menggunakan sesi Baileys di `session/`. Untuk pemasangan baru, jalankan dari terminal interaktif dan pindai QR. Setelah `connection.open`, ada dua cara memakai bot dari ponsel dengan nomor yang ditautkan:
+
+- **Chat kontak:** kirim `.menu` atau `.ping` ke kontak. Balasan muncul di chat tersebut dan dapat dibaca oleh kalian berdua. Pesan biasa yang kamu ketik tidak memicu balasan otomatis.
+- **Kirim pesan ke diri sendiri (Anda):** kirim `tes` untuk mendapatkan balasan atau `.ping` untuk `Pong!`. Hanya kamu yang melihat balasannya.
+
+Perintah masuk dari akun lain tetap bisa dipakai di DM atau grup. Perintah yang kamu kirim dari nomor bot ke grup tetap diabaikan.
 
 Kirim `.panel` untuk melihat status dan pintasan chat. `.list` atau `.menu` membuka daftar kategori: `.list media` menampilkan semua perintah media, `.menu 2` membuka halaman kedua, dan `.menu audiosticker` menampilkan cara pakai. Gunakan `.list cari suara` (atau `!menu search suara`) untuk mencari nama, kategori dan deskripsi perintah. Hasil menampilkan izin yang diperlukan.
 

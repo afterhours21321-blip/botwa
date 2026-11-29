@@ -211,6 +211,17 @@ test('two-step sound stickers stay scoped to the sender and chat, expire, cancel
   await f.send({ imageMessage: { caption: '.audiosticker', contextInfo: { quotedMessage: mp3 } } }, alice, alice);
   assert.equal(messages.length, 2); assert.equal(messages[1].jid, alice);
   assert.ok(reference.decode(messages[1].bytes).audioStickerMessage.message.stickerMessage.audioMessage);
+
+  // The phone can select a photo and immediately send the MP3 in a contact DM.
+  // An audio from the contact in the same batch must not consume that selection.
+  const own = { fromMe: true };
+  const file = f.incoming(mp3, undefined, alice, own);
+  await f.runtime.upsert(f.sock, { type: 'notify', messages: [
+    f.incoming(quote('.audiosticker', photo), undefined, alice, own), f.incoming(mp3, alice, alice), file
+  ] });
+  assert.equal(messages.length, 3); assert.equal(messages[2].jid, alice);
+  const result = proto.Message.decode(messages[2].bytes).audioStickerMessage.message.stickerMessage;
+  assert.equal(result.contextInfo.stanzaId, file.key.id);
 });
 
 test('failed audio upload sends no partial sticker or fallback media, and the selected photo remains available', async t => {

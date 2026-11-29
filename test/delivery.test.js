@@ -10,7 +10,7 @@ const { fixture } = await import('../test-support/bot.js');
 const { network, phone, lid, linked, group } = await import('../test-support/delivery-peer.js');
 const { createOutboundRetryCache } = await import('../lib/outbound-retry.js');
 const { openSession } = await import('../lib/session.js');
-const { getBinaryNodeChild, getBinaryNodeChildren, proto } = await import('@whiskeysockets/baileys');
+const { decodeMessageNode, getBinaryNodeChild, getBinaryNodeChildren, proto } = await import('@whiskeysockets/baileys');
 
 test('an ordinary PN send and a .menu reply decrypt locally; only the reply quotes the incoming command', async t => {
   const f = await fixture(t), n = network();
@@ -46,7 +46,7 @@ test('a phone command in Message yourself gets one decryptable reply and bot ech
   const receive = (type, ...messages) => f.runtime.upsert(n.sock, { type, messages });
 
   await receive('append', command);
-  await receive('notify', own('.ping', phone, { senderLid: selfLid }), own('.ping', group), own('.ping', '99@lid'));
+  await receive('notify', own('halo', phone, { senderLid: selfLid }), own('.ping', group), own('.ping', 'status@broadcast'));
   assert.equal(n.sent.length, 0);
   await receive('notify', command, { ...command, key: { ...command.key, remoteJid: self } });
   assert.equal(n.sent.length, 1);
@@ -66,6 +66,32 @@ test('a phone command in Message yourself gets one decryptable reply and bot ech
   assert.equal(message.extendedTextMessage.text, '.ping');
   await receive('notify', own(message, selfLid, { id: outgoing.attrs.id }));
   assert.equal(n.sent.length, 3);
+});
+
+test('commands synced from the linked phone reply in the contact DM or (You) according to their destination', async t => {
+  const f = await fixture(t), n = network({ ...f.runtime.socketOptions, emitOwnEvents: false });
+  const self = '99@s.whatsapp.net';
+  const other = decodeMessageNode({ attrs: { from: '99@lid', id: 'peer', t: '1' } }, self, n.sock.user.lid);
+  assert.equal(other.fullMessage.key.fromMe, false);
+  // Establish a Signal session between the bot device and its primary phone.
+  await n.sock.sendMessage(self, { text: 'setup' });
+  await n.decrypt(n.sent[0], self);
+  for (const [jid, text, attrs] of [[phone, '.menu', { recipient: phone }], [lid, '!ping', { offline: '1' }], [self, '.ping', {}]]) {
+    const id = `phone-${n.sent.length}`, before = n.sent.length;
+    const event = await n.receivePhoneCopy(jid, text, { ...attrs, id, t: String(f.now() / 1000) });
+    const [msg] = event.messages;
+    assert.equal(msg.key.fromMe, true); assert.equal(msg.key.remoteJid, jid);
+    await f.runtime.upsert(n.sock, event);
+    const duplicateJid = jid === phone ? lid : jid;
+    await f.runtime.upsert(n.sock, { type: 'notify', messages: [{ ...msg, key: { ...msg.key, remoteJid: duplicateJid } }] });
+    assert.equal(n.sent.length, before + 1);
+    const stanza = n.sent.at(-1);
+    assert.equal(stanza.attrs.to, jid);
+    const delivered = await n.decrypt(stanza, jid);
+    const reply = (delivered.deviceSentMessage?.message || delivered).extendedTextMessage;
+    assert.match(reply.text, text === '.menu' ? /Bot WA · Menu/ : /^Pong!$/);
+    assert.equal(reply.contextInfo.stanzaId, id);
+  }
 });
 
 test('a preceding DM does not prevent a group command reply distributing its sender key to the recipient phone', async t => {

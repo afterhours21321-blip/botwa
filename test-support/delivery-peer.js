@@ -1,7 +1,7 @@
 import { EventEmitter, once } from 'node:events';
 import pino from 'pino';
 import { addTransactionCapability, Curve, DEFAULT_CONNECTION_CONFIG, encodeBigEndian, getBinaryNodeChild, getBinaryNodeChildren, initAuthCreds,
-  jidNormalizedUser, proto, unpadRandomMax16, xmppPreKey, xmppSignedPreKey } from '@whiskeysockets/baileys';
+  encodeWAMessage, jidNormalizedUser, proto, unpadRandomMax16, xmppPreKey, xmppSignedPreKey } from '@whiskeysockets/baileys';
 import { makeMessagesRecvSocket } from '@whiskeysockets/baileys/lib/Socket/messages-recv.js';
 import { protectSignalLogs } from '../lib/log.js';
 
@@ -28,6 +28,7 @@ export function network(config = {}, senderState) {
     ['99:3@s.whatsapp.net', ownCompanion], ['999:3@lid', ownCompanion]]);
   sender.auth.creds.me = { id: '99:1@s.whatsapp.net', lid: selfLid };
   const ws = new EventEmitter(), ev = new EventEmitter(), sent = [], events = new EventEmitter();
+  ws.isOpen = true;
   ev.buffer = ev.flush = () => {};
   let preKeyId = 0;
   async function publicBundle(jid) {
@@ -41,7 +42,8 @@ export function network(config = {}, senderState) {
   }
   const testTransport = {
     authState: sender.auth, user: sender.auth.creds.me, signalRepository: sender.signal, ws, ev,
-    processingMutex: { mutex: work => work() }, upsertMessage: async () => {}, onUnexpectedError: e => events.emit('error', e),
+    processingMutex: { mutex: work => work() }, upsertMessage: async (message, type) => ev.emit('messages.upsert', { type, messages: [message] }),
+    onUnexpectedError: e => events.emit('error', e),
     groupMetadata: async () => ({ addressingMode: 'pn', participants: [{ id: phone }] }),
     executeUSyncQuery: async ({ users }) => ({ list: users.map(({ id }) => ({ id, devices: { deviceList:
       [self, selfLid].includes(jidNormalizedUser(id)) ? [{ id: 0 }, { id: 1, keyIndex: 1 }, { id: 3, keyIndex: 3 }] : [{ id: 0 }, { id: 2, keyIndex: 2 }] } })) }),
@@ -72,7 +74,15 @@ export function network(config = {}, senderState) {
     ws.emit('CB:receipt', node('receipt', { type: 'retry', id, from, ...extra }, [node('retry', { count: '1', id })]));
     await ack;
   }
-  return { sock, sent, retry, decrypt, decryptGroup, replaceCompanion() {
+  async function receivePhoneCopy(destinationJid, text, attrs) {
+    const data = encodeWAMessage({ deviceSentMessage: { destinationJid, message: { conversation: text } } });
+    const { type, ciphertext } = await ownPhone.signal.encryptMessage({ jid: sender.auth.creds.me.id, data });
+    const upsert = once(ev, 'messages.upsert', { signal: AbortSignal.timeout(3000) });
+    ws.emit('CB:message', node('message', { from: self, type: 'text', ...attrs }, [node('enc', { v: '2', type }, ciphertext)]));
+    const [event] = await upsert;
+    return event;
+  }
+  return { sock, sent, retry, decrypt, decryptGroup, receivePhoneCopy, replaceCompanion() {
     const fresh = device(); devices.set(linked, fresh); devices.set('222:2@lid', fresh);
   } };
 }
