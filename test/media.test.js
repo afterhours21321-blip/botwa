@@ -157,6 +157,26 @@ test('WhatsApp media must match its supplied digest and declared size, including
   await assert.rejects(read({ ...node, fileSha256: undefined }, data.subarray(1)), { code: 'media_integrity' });
 });
 
+test('wide Brat text fits the canvas and already typed letters stay at their final size and position', async t => {
+  const f = await fixture(t);
+  const text = 'Halo WWWWWWWWWWWW';
+  const [still] = await f.send(`.brat ${text}`);
+  const [animated] = await f.send(`.bratvid ${text}`);
+  const { pages } = await sharp(animated.sticker).metadata();
+  async function ink(sticker, page) {
+    const bytes = await sharp(sticker, { page }).greyscale().raw().toBuffer();
+    const top = Math.floor(bytes.findIndex(value => value < 128) / 512);
+    let right = -1;
+    for (let i = 0; i < bytes.length; i++) if (bytes[i] < 128) right = Math.max(right, i % 512);
+    return { top, right };
+  }
+  const full = await ink(still.sticker, 0);
+  const first = await ink(animated.sticker, 1), last = await ink(animated.sticker, pages - 1);
+  assert.ok(full.right > 350 && full.right < 480);
+  assert.ok(first.top > 0 && Math.abs(first.top - last.top) <= 2);
+  assert.ok(Math.abs(full.right - last.right) <= 2 && Math.abs(full.top - last.top) <= 2);
+});
+
 test('cancelling a running FFmpeg job waits for its child to close and removes the work directory', { timeout: 6000 }, async () => {
   const ctl = new AbortController(), jobs = channel('child_process'); let closed = false, directory;
   const listen = ({ process: child }) => {

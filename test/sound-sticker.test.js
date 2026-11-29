@@ -266,3 +266,66 @@ test('a failed branding send does not repeat a sound sticker or leave the photo 
   assert.equal(messages.length, 1); assert.equal(credits, 1);
   assert.ok(f.records.some(record => record.event === 'sticker.brand.error'));
 });
+
+test('animated sticker + MP3 round-trips to an MP4 with timed moving frames through the end of its soundtrack', async t => {
+  const frames = await Promise.all(['red', 'blue'].map(background => sharp({ create: { width: 64, height: 48, channels: 3, background } }).png().toBuffer()));
+  let webp = await sharp(frames, { join: { animated: true } }).webp({ delay: [300, 200], loop: 2 }).toBuffer();
+  let source, audio;
+  const f = await fixture(t, { overrides: { readMedia: async ref => ref.kind === 'mp3' ? source : ref.kind === 'sticker' ? webp : audio } });
+  const { messages, uploads } = capture(f.sock);
+  const sticker = { stickerMessage: { mimetype: 'image/webp', mediaKey: Buffer.alloc(32), directPath: '/test/visual' } };
+  await ff(f.dir, ['-f', 'lavfi', '-i', 'sine=frequency=880:duration=1.2', '-c:a', 'libmp3lame', 'tone.mp3']);
+  source = await readFile(path.join(f.dir, 'tone.mp3'));
+  assert.match((await f.send(quote('!audiosticker', sticker)))[0].text, /Menunggu MP3/);
+  assert.deepEqual(await f.send(mp3), [{ text: 'made by Ryuu' }]);
+  const message = proto.Message.decode(messages[0].bytes);
+  const visual = message.audioStickerMessage.message.stickerMessage;
+  webp = await decrypt(uploads, visual, 'sticker');
+  audio = await decrypt(uploads, visual.audioMessage, 'audio');
+  const meta = await sharp(webp).metadata();
+  assert.equal(meta.pages, 2); assert.equal(meta.loop, 0); assert.deepEqual(meta.delay, [300, 200]);
+  assert.ok(Math.abs((await parseBuffer(audio)).format.duration - 1.2) < 0.03);
+
+  async function colors(result) {
+    assert.equal(result.mimetype, 'video/mp4');
+    await writeFile(path.join(f.dir, 'export.mp4'), result.video);
+    const { stdout } = await ff(f.dir, ['-i', 'export.mp4', '-map', '0:v:0', '-vf', 'fps=10,crop=2:2,scale=1:1,format=rgb24', '-f', 'rawvideo', 'pipe:1']);
+    return Array.from({ length: stdout.length / 3 }, (_, i) => stdout[i * 3] > stdout[i * 3 + 2] ? 'R' : 'B').join('');
+  }
+  const [video, ...other] = await f.send(quote('!tovidimage', message));
+  assert.deepEqual(other, []);
+  assert.equal(await colors(video), 'RRRBBRRRBBRR');
+  const { stdout: pcm } = await ff(f.dir, ['-i', 'export.mp4', '-map', '0:a:0', '-ar', '48000', '-ac', '1', '-f', 's16le', 'pipe:1']);
+  assert.ok(Math.abs(pcm.length / 96000 - 1.2) < 0.04);
+  assert.ok(pcm.subarray(110000, 114000).some(value => value > 16));
+
+  f.advance(6000);
+  const [silent] = await f.send(quote('.tovidimage', sticker));
+  assert.equal(await colors(silent), 'RRRBB');
+  webp = await sharp(frames[0]).webp().toBuffer(); f.advance(6000);
+  assert.match((await f.send(quote('.tovidimage', sticker)))[0].text, /toimg/);
+});
+
+test('GIF documents and MP4 captions produce moving sound stickers; video-backed stickers export as video', async t => {
+  let visual, source;
+  const f = await fixture(t, { overrides: { readMedia: async ref => ref.kind === 'mp3' ? source : visual } });
+  const { messages, uploads } = capture(f.sock);
+  await ff(f.dir, ['-f', 'lavfi', '-i', 'sine=duration=1.3', '-c:a', 'libmp3lame', 'tone.mp3']);
+  source = await readFile(path.join(f.dir, 'tone.mp3'));
+  for (const [field, mime, ext] of [['documentMessage', 'image/gif', 'gif'], ['videoMessage', 'video/mp4', 'mp4']]) {
+    await ff(f.dir, ['-f', 'lavfi', '-i', 'testsrc2=size=64x48:rate=8', '-t', '1', `motion.${ext}`]);
+    visual = await readFile(path.join(f.dir, `motion.${ext}`));
+    const request = { [field]: { mimetype: mime, caption: '.audiosticker', contextInfo: { quotedMessage: mp3 } } };
+    assert.deepEqual(await f.send(request), [{ text: 'made by Ryuu' }]);
+    const part = proto.Message.decode(messages.at(-1).bytes).audioStickerMessage.message.stickerMessage;
+    const bytes = await decrypt(uploads, part, 'sticker');
+    const info = await sharp(bytes).metadata();
+    assert.ok(info.pages > 1); assert.ok(bytes.length <= 500 * 1024);
+    const first = await sharp(bytes).raw().toBuffer(), last = await sharp(bytes, { page: info.pages - 1 }).raw().toBuffer();
+    assert.ok(!first.equals(last));
+  }
+  const [exported] = await f.send(quote('.tovidimage', { stickerMessage: { mimetype: 'video/mp4' } }));
+  assert.equal(exported.mimetype, 'video/mp4');
+  await writeFile(path.join(f.dir, 'export.mp4'), exported.video);
+  await ff(f.dir, ['-i', 'export.mp4', '-map', '0:v:0', '-f', 'null', '-']);
+});

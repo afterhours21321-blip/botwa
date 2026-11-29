@@ -44,11 +44,11 @@ Patch Baileys 6.7.24 menyimpan daftar perangkat lengkap untuk tiap alamat, lalu 
 
 Untuk verifikasi perangkat, jalankan `npm ci` agar patch terpasang, `npm run check`, lalu mulai ulang bot dengan sesi yang ada. Dari akun lain kirim `.menu` di DM, lalu `.ping` di grup yang berisi kedua akun. Periksa apakah ponsel penerima dapat membaca **balasan baru** beserta kutipannya; di DM periksa juga tanda terima pengiriman. Balasan lama sebelum perubahan tidak ada di cache baru. Jika masalah berlanjut, catat apakah terjadi di DM/grup, versi aplikasi penerima, asal pesan pembanding (ponsel atau socket), dan ada/tidaknya `outbound.lookup` pada saat kejadian.
 
-## Foto + MP3: `.audiosticker`
+## Foto atau animasi + MP3: `.audiosticker`
 
-1. Balas foto dengan `.audiosticker`, atau kirim foto baru dengan caption `.audiosticker`.
+1. Balas foto, GIF, MP4, atau stiker WebP dengan `.audiosticker`. GIF, video, dan gambar baru juga bisa memakai caption `.audiosticker`.
 2. Dari akun dan chat yang sama, kirim MP3 sebagai audio atau dokumen dalam **5 menit**. `.audiosticker cancel` membatalkan pilihan foto.
-3. Bot mengirim **satu stiker dengan durasi penuh**: MP3 tiga menit menghasilkan stiker dengan trek audio 3:00. Pratinjau WebP 512 × 512 menampilkan foto; trek audionya dikonversi ke Ogg/Opus. Durasi minimum 0,25 detik, dengan batas 12 MiB untuk trek hasil konversi. Ketuk ikon suara untuk memutar. Jika versi WhatsApp membatasi pemutaran klip panjang, balas stikernya dengan `.stickersound` untuk mendengar trek lengkap.
+3. Bot mengirim **satu stiker dengan durasi audio penuh**: MP3 tiga menit menghasilkan trek Ogg/Opus 3:00. Foto tetap diam. Untuk GIF, MP4, atau WebP animasi, hingga 10 detik pertama menjadi animasi 512 × 512 yang berulang. Suara berasal dari MP3 yang dipilih. Durasi audio minimum 0,25 detik, dengan batas 12 MiB untuk trek hasil konversi. Ketuk ikon suara untuk memutar. Jika klien membatasi pemutaran, balas stikernya dengan `.stickersound` untuk mendengar trek lengkap atau `.tovidimage` untuk menerima video MP4 dengan suara.
 
 Untuk pratinjau pendek, gunakan `.audiosticker --split` saat memilih foto atau pada caption dokumen MP3. Bot membagi **hingga 30 detik pertama** secara merata menjadi maksimal tiga stiker foto berurutan, masing-masing dengan audionya sendiri (maksimal 10 detik). Misalnya, MP3 berdurasi 24 detik menjadi tiga stiker berdurasi 8 detik. Ketuk tiap stiker untuk memutar bagiannya.
 
@@ -69,7 +69,7 @@ Untuk pemeliharaan: `lib/sound-sticker.js` menghitung `streamingSidecar` dari by
 | Moderasi | `.antispam status`, `.antispam set stickers 4`, `.antispam set action delete`, `.antispam on` / `.antispam off` |
 | Sambutan | `.welcome on Halo {user}, selamat datang di {group}!`, `.goodbye on Sampai jumpa, {user}!`; gunakan `off` atau `status` untuk masing-masing |
 | Otomatisasi | `.autoreply add jam buka \| Kami buka pukul 09.00.`, `.autoreact add selamat \| 🎉`. `list` menampilkan aturan, `del <kata>` menghapusnya, `add` pada kata yang sama memperbaruinya. |
-| Stiker | `.sticker` sebagai caption atau balasan ke foto, GIF, atau MP4; `.toimg` mengambil gambar; `.audiosticker` membuat stiker suara; `.stickerinfo` melihat jenis, ukuran dan durasi audio; `.stickersound` mengambil trek dari stiker suara yang dibalas; `.brat Halo`; `.bratvid Halo` |
+| Stiker | `.sticker` sebagai caption atau balasan ke foto, GIF, atau MP4; `.toimg` mengambil gambar; `.tovidimage` mengubah stiker animasi atau video menjadi MP4 (satu putaran untuk WebP tanpa suara, atau sepanjang trek audio); `.audiosticker` membuat stiker suara; `.stickerinfo` melihat jenis, ukuran dan durasi audio; `.stickersound` mengambil trek dari stiker suara yang dibalas; `.brat Halo`; `.bratvid Halo` |
 | Info MP3 | Balas MP3 dengan `.mp3info` atau gunakan sebagai caption pada dokumen MP3 untuk melihat durasi dan ukuran file. |
 | Unduhan | `.download https://commons.wikimedia.org/wiki/File:Example.jpg`. Mendukung halaman `File:` Wikimedia Commons, tautan langsung `upload.wikimedia.org/wikipedia/commons/`, dan file `archive.org/download/…`. Format: JPG, PNG, GIF, WebP, MP4, MP3; hingga 12 MiB. GIF dan WebP dikirim sebagai dokumen agar file asli tetap utuh. |
 | Asisten | `.tts Selamat pagi`, `.tts --en Good morning`, atau balas teks/caption dengan `.tts`; `.ai Apa itu fotosintesis?`, `.ai reset` |

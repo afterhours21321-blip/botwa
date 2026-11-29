@@ -4,6 +4,14 @@ import { checkAudio } from '../lib/media.js';
 import { isEmoji } from '../lib/automation.js';
 import { requireInput, limitedText } from '../lib/errors.js';
 
+async function readStickerTrack(ctx, track) {
+  const mimetype = String(track.mimetype || '').split(';')[0].trim().toLowerCase();
+  requireInput(mimetype === 'audio/ogg' || mimetype === 'audio/mpeg', 'Format trek audio stiker ini tidak didukung.');
+  const audio = await ctx.services.readMedia(mediaRef({ type: 'audioMessage', node: track }));
+  const { duration } = await checkAudio(audio, mimetype);
+  return { audio, mimetype, duration };
+}
+
 export default [
   {
     name: 'sticker', category: 'Media', cooldown: 6, description: 'Ubah foto, emoji, atau 10 detik pertama animasi/video menjadi stiker.', usage: '[emoji]',
@@ -25,8 +33,23 @@ export default [
     }
   },
   {
+    name: 'tovidimage', category: 'Media', cooldown: 6, description: 'Ubah stiker animasi atau video menjadi MP4, termasuk suaranya.',
+    detail: 'Balas stiker dengan perintah ini. Tanpa suara, MP4 menampilkan satu putaran. Dengan suara, animasi berulang hingga trek selesai.',
+    async execute(sock, msg, args, ctx) {
+      const ref = mediaRef(ctx.quoted);
+      requireInput(!args.length && ref?.kind === 'sticker', `Balas stiker animasi atau video dengan ${ctx.prefix}tovidimage.`);
+      await ctx.heavy(async () => {
+        const visual = await ctx.services.readMedia(ref);
+        const audio = ctx.quoted.node.audioMessage;
+        const track = audio ? await readStickerTrack(ctx, audio) : undefined;
+        const video = await ctx.services.stickerVideo(visual, track);
+        await ctx.send({ video, mimetype: 'video/mp4' });
+      });
+    }
+  },
+  {
     name: 'audiosticker', category: 'Media', description: 'Buat stiker WhatsApp dengan suara yang bisa diketuk (beta).', usage: '[--split|cancel]',
-    detail: 'Balas foto, lalu kirim MP3 dalam 5 menit (maks. 12 MiB). Bisa juga balas foto dengan dokumen MP3 ber-caption perintah ini. Audio utuh disertakan dalam satu stiker. Ketuk ikon suara untuk memutar; pemutaran klip panjang bergantung pada versi WhatsApp. Opsi --split membagi 30 detik pertama menjadi bagian hingga 10 detik.',
+    detail: 'Balas foto, GIF, MP4, atau stiker WebP, lalu kirim MP3 dalam 5 menit (maks. 12 MiB per file). Bisa juga balas media dengan dokumen MP3 ber-caption perintah ini. Animasi memakai hingga 10 detik pertama dan berulang; MP3 utuh disertakan. Opsi --split membagi 30 detik pertama audio menjadi bagian hingga 10 detik.',
     execute: (sock, msg, args, ctx) => audioCommand(args, ctx)
   },
   {
@@ -50,12 +73,9 @@ export default [
     async execute(sock, msg, args, ctx) {
       const track = ctx.quoted.type === 'stickerMessage' && ctx.quoted.node.audioMessage;
       requireInput(!args.length && track, `Balas stiker yang memiliki suara dengan ${ctx.prefix}stickersound.`);
-      const mime = (track.mimetype || '').split(';')[0].trim().toLowerCase();
-      requireInput(mime === 'audio/ogg' || mime === 'audio/mpeg', 'Format trek audio stiker ini tidak didukung.');
       await ctx.heavy(async () => {
-        const audio = await ctx.services.readMedia(mediaRef({ type: 'audioMessage', node: track }));
-        await checkAudio(audio, mime);
-        await ctx.send({ audio, mimetype: mime === 'audio/ogg' ? 'audio/ogg; codecs=opus' : mime, ptt: false });
+        const { audio, mimetype } = await readStickerTrack(ctx, track);
+        await ctx.send({ audio, mimetype: mimetype === 'audio/ogg' ? 'audio/ogg; codecs=opus' : mimetype, ptt: false });
       });
     }
   },

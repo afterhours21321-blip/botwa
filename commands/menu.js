@@ -67,7 +67,7 @@ export default [directory('menu', 'Menu'), directory('list', 'Daftar perintah'),
     const { prefix: p, selfChat, group } = ctx;
     requireInput(!args.length, `Buka ${p}panel untuk pintasan atau ${p}list cari <kata> untuk mencari fitur.`);
     const chat = selfChat ? 'Pesan ke diri sendiri' : group ? 'Grup' : 'Chat pribadi';
-    const quick = [group && `${p}groupinfo — Ringkasan grup`, `${p}remind list — Pengingat saya`, `${p}list audiosticker — Panduan foto + MP3`];
+    const quick = [group && `${p}groupinfo — Ringkasan grup`, `${p}remind list — Pengingat saya`, `${p}list audiosticker — Panduan stiker suara`];
     return ctx.reply(`*${ctx.config.botName} · Panel*\n${chat} · Anti-spam ${spamSettings(ctx).enabled ? 'aktif' : 'nonaktif'}\n\n*Pintasan chat*\n${quick.filter(Boolean).join('\n')}\n\n*Jelajahi perintah*\n${p}list — Semua kategori\n${p}list cari suara — Cari berdasarkan kata`);
   }
 }];
