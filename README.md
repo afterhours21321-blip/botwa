@@ -46,7 +46,7 @@ Untuk verifikasi perangkat, jalankan `npm ci` agar patch terpasang, `npm run che
 
 ## Foto atau animasi + MP3: `.audiosticker`
 
-1. Balas foto, GIF, MP4, atau stiker WebP dengan `.audiosticker`. GIF, video, dan gambar baru juga bisa memakai caption `.audiosticker`.
+1. Ketik `.audiosticker`, lalu kirim **foto atau stiker tanpa suara** (statis maupun animasi) dalam 5 menit. GIF dan MP4 juga bisa dipilih. Untuk langsung memilih, balas media dengan `.audiosticker` atau gunakan perintah sebagai caption. Stiker yang sudah memiliki trek suara tidak dapat dipilih.
 2. Dari akun dan chat yang sama, kirim MP3 sebagai audio atau dokumen dalam **5 menit**. `.audiosticker cancel` membatalkan pilihan foto.
 3. Bot mengirim **satu stiker dengan durasi audio penuh**: MP3 tiga menit menghasilkan trek Ogg/Opus 3:00. Foto tetap diam. Untuk GIF, MP4, atau WebP animasi, hingga 10 detik pertama menjadi animasi 512 × 512 yang berulang. Suara berasal dari MP3 yang dipilih. Durasi audio minimum 0,25 detik, dengan batas 12 MiB untuk trek hasil konversi. Ketuk ikon suara untuk memutar. Jika klien membatasi pemutaran, balas stikernya dengan `.stickersound` untuk mendengar trek lengkap atau `.tovidimage` untuk menerima video MP4 dengan suara.
 
@@ -69,7 +69,7 @@ Untuk pemeliharaan: `lib/sound-sticker.js` menghitung `streamingSidecar` dari by
 | Moderasi | `.antispam status`, `.antispam set stickers 4`, `.antispam set action delete`, `.antispam on` / `.antispam off` |
 | Sambutan | `.welcome on Halo {user}, selamat datang di {group}!`, `.goodbye on Sampai jumpa, {user}!`; gunakan `off` atau `status` untuk masing-masing |
 | Otomatisasi | `.autoreply add jam buka \| Kami buka pukul 09.00.`, `.autoreact add selamat \| 🎉`. `list` menampilkan aturan, `del <kata>` menghapusnya, `add` pada kata yang sama memperbaruinya. |
-| Stiker | `.sticker` sebagai caption atau balasan ke foto, GIF, atau MP4; `.toimg` mengambil gambar; `.tovidimage` mengubah stiker animasi atau video menjadi MP4 (satu putaran untuk WebP tanpa suara, atau sepanjang trek audio); `.audiosticker` membuat stiker suara; `.stickerinfo` melihat jenis, ukuran dan durasi audio; `.stickersound` mengambil trek dari stiker suara yang dibalas; `.brat Halo`; `.bratvid Halo` |
+| Stiker | `.sticker` sebagai caption atau balasan ke foto, GIF, atau MP4; `.toimg` mengambil gambar; `.tovidimage` mengubah stiker menjadi MP4 dengan laju bingkai tetap mengikuti tempo aslinya (satu putaran untuk WebP tanpa suara, atau sepanjang trek audio); `.audiosticker` membuat stiker suara; `.stickerinfo` melihat jenis, ukuran dan durasi audio; `.stickersound` mengambil trek dari stiker suara yang dibalas; `.brat Halo`; `.bratvid Halo` |
 | Info MP3 | Balas MP3 dengan `.mp3info` atau gunakan sebagai caption pada dokumen MP3 untuk melihat durasi dan ukuran file. |
 | Unduhan | `.download https://commons.wikimedia.org/wiki/File:Example.jpg`. Mendukung halaman `File:` Wikimedia Commons, tautan langsung `upload.wikimedia.org/wikipedia/commons/`, dan file `archive.org/download/…`. Format: JPG, PNG, GIF, WebP, MP4, MP3; hingga 12 MiB. GIF dan WebP dikirim sebagai dokumen agar file asli tetap utuh. |
 | Asisten | `.tts Selamat pagi`, `.tts --en Good morning`, atau balas teks/caption dengan `.tts`; `.ai Apa itu fotosintesis?`, `.ai reset` |

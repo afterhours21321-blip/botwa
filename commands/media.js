@@ -34,7 +34,7 @@ export default [
   },
   {
     name: 'tovidimage', category: 'Media', cooldown: 6, description: 'Ubah stiker animasi atau video menjadi MP4, termasuk suaranya.',
-    detail: 'Balas stiker dengan perintah ini. Tanpa suara, MP4 menampilkan satu putaran. Dengan suara, animasi berulang hingga trek selesai.',
+    detail: 'Balas stiker dengan perintah ini. MP4 mengikuti waktu tiap bingkai stiker. Tanpa suara, WebP menampilkan satu putaran. Dengan suara, animasi berulang hingga trek selesai.',
     async execute(sock, msg, args, ctx) {
       const ref = mediaRef(ctx.quoted);
       requireInput(!args.length && ref?.kind === 'sticker', `Balas stiker animasi atau video dengan ${ctx.prefix}tovidimage.`);
@@ -49,7 +49,7 @@ export default [
   },
   {
     name: 'audiosticker', category: 'Media', description: 'Buat stiker WhatsApp dengan suara yang bisa diketuk (beta).', usage: '[--split|cancel]',
-    detail: 'Balas foto, GIF, MP4, atau stiker WebP, lalu kirim MP3 dalam 5 menit (maks. 12 MiB per file). Bisa juga balas media dengan dokumen MP3 ber-caption perintah ini. Animasi memakai hingga 10 detik pertama dan berulang; MP3 utuh disertakan. Opsi --split membagi 30 detik pertama audio menjadi bagian hingga 10 detik.',
+    detail: 'Ketik perintah ini, lalu kirim foto atau stiker tanpa suara (statis atau animasi) dalam 5 menit. Setelah dipilih, kirim MP3. Bisa juga langsung membalas foto, stiker tanpa suara, GIF, atau MP4 dengan perintah ini. Batas 12 MiB per file. Animasi memakai hingga 10 detik pertama dan berulang; MP3 utuh disertakan. Opsi --split membagi 30 detik pertama audio menjadi bagian hingga 10 detik.',
     execute: (sock, msg, args, ctx) => audioCommand(args, ctx)
   },
   {

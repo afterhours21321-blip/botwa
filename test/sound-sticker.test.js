@@ -240,6 +240,33 @@ test('failed audio upload sends no partial sticker or fallback media, and the se
   assert.deepEqual(await f.send(mp3), [{ text: 'made by Ryuu' }]); assert.equal(messages.length, 1);
 });
 
+test('audiosticker prompts for a photo or silent sticker, keeps the selection scoped, and rejects existing sound', async t => {
+  const conversions = [];
+  const part = { sticker: Buffer.of(1), audio: Buffer.of(2), seconds: 1 };
+  const f = await fixture(t, { overrides: { readMedia: async ref => ref.kind,
+    makeSoundSticker: async visual => { conversions.push(visual); return part; },
+    splitSoundSticker: async visual => { conversions.push(`split ${visual}`); return [part]; } } });
+  const { messages } = capture(f.sock);
+  const sticker = { stickerMessage: { mimetype: 'image/webp', isAnimated: true, mediaKey: Buffer.alloc(32), directPath: '/test/sticker' } };
+  const sounded = { audioStickerMessage: { message: { stickerMessage: { ...sticker.stickerMessage, audioMessage: { seconds: 1 } } } } };
+  assert.match((await f.send('!audiosticker --split'))[0].text, /Kirim foto atau stiker tanpa suara/);
+  assert.deepEqual(await f.send(sticker, bob), []);
+  assert.deepEqual(await f.send(photo, alice, otherGroup), []);
+  assert.match((await f.send(mp3))[0].text, /dulu/);
+  assert.match((await f.send(sounded))[0].text, /sudah memiliki suara/);
+  assert.match((await f.send(sticker))[0].text, /Stiker tanpa suara dipilih[\s\S]*30 detik[\s\S]*!audiosticker cancel/);
+  assert.deepEqual(await f.send(mp3), [{ text: 'made by Ryuu' }]);
+  assert.match((await f.send(quote('.audiosticker', sounded)))[0].text, /sudah memiliki suara/);
+  assert.match((await f.send({ documentMessage: { mimetype: 'audio/mpeg', caption: '.audiosticker', contextInfo: { quotedMessage: sounded } } }))[0].text, /sudah memiliki suara/);
+  await f.send('.audiosticker'); await f.send('.audiosticker cancel'); assert.deepEqual(await f.send(sticker), []);
+  await f.send('.audiosticker'); f.advance(300001); assert.deepEqual(await f.send(photo), []);
+
+  const outgoing = content => f.incoming(content, undefined, alice, { fromMe: true });
+  await f.runtime.upsert(f.sock, { type: 'notify', messages: [outgoing('.audiosticker'), f.incoming(sticker, alice, alice), outgoing(photo), outgoing(mp3)] });
+  assert.deepEqual(conversions, ['split sticker', 'photo']);
+  assert.deepEqual(messages.map(m => m.jid), [group, alice]);
+});
+
 test('retiring the socket while a sticker upload is pending prevents the final relay', async t => {
   const f = await fixture(t, { overrides: { readMedia: async () => Buffer.of(1), makeSoundSticker: async () => ({ sticker: Buffer.of(1), audio: Buffer.of(2), seconds: 1 }) } });
   const { messages } = capture(f.sock); const upload = f.sock.waUploadToServer;
@@ -327,5 +354,47 @@ test('GIF documents and MP4 captions produce moving sound stickers; video-backed
   const [exported] = await f.send(quote('.tovidimage', { stickerMessage: { mimetype: 'video/mp4' } }));
   assert.equal(exported.mimetype, 'video/mp4');
   await writeFile(path.join(f.dir, 'export.mp4'), exported.video);
-  await ff(f.dir, ['-i', 'export.mp4', '-map', '0:v:0', '-f', 'null', '-']);
+  const { stdout } = await ff(f.dir, ['-i', 'export.mp4', '-map', '0:v:0', '-vf', 'scale=1:1,format=rgb24', '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1']);
+  assert.equal(stdout.length / 3, 30);
+});
+
+test('tovidimage has a uniform playback clock and preserves irregular frame holds across loops and the audio cutoff', async t => {
+  const delays = [73, 219, 51, 674];
+  const frames = await Promise.all(['red', 'blue', 'red', 'blue'].map(background =>
+    sharp({ create: { width: 32, height: 32, channels: 3, background } }).png().toBuffer()));
+  const webp = await sharp(frames, { join: { animated: true } }).webp({ delay: delays }).toBuffer();
+  let audio;
+  const f = await fixture(t, { overrides: { readMedia: async ref => ref.kind === 'sticker' ? webp : audio } });
+  await ff(f.dir, ['-f', 'lavfi', '-i', 'sine=duration=3.25', '-c:a', 'libopus', 'track.ogg']);
+  audio = await readFile(path.join(f.dir, 'track.ogg'));
+  const cycle = delays.reduce((sum, ms) => sum + ms, 0);
+  for (const withSound of [false, true]) {
+    f.advance(6000);
+    const stickerMessage = { mimetype: 'image/webp', isAnimated: true };
+    if (withSound) stickerMessage.audioMessage = { mimetype: 'audio/ogg; codecs=opus' };
+    const [exported] = await f.send(quote('.tovidimage', { stickerMessage }));
+    await writeFile(path.join(f.dir, 'export.mp4'), exported.video);
+    const { stdout, stderr } = await ff(f.dir, ['-loglevel', 'info', '-i', 'export.mp4', '-map', '0:v:0', '-vf', 'scale=1:1,format=rgb24,showinfo',
+      '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1']);
+    const pts = [...stderr.toString().matchAll(/\bn:\s*\d+\s+pts:\s*\d+\s+pts_time:([\d.]+)/g)].map(m => Number(m[1]));
+    const duration = withSound ? 3250 : cycle;
+    assert.equal(pts.length, stdout.length / 3);
+    assert.ok(Math.abs(pts.length * 1000 / 60 - duration) < 1000 / 60);
+    const changes = [];
+    let previous;
+    for (const [i, time] of pts.entries()) {
+      assert.ok(Math.abs(time - i / 60) < 0.00001);
+      const red = stdout[i * 3] > stdout[i * 3 + 2];
+      if (red !== previous) changes.push(time * 1000);
+      previous = red;
+    }
+    const expected = [];
+    for (let page = 0, ms = 0; ms < duration; page++) { expected.push(ms); ms += delays[page % delays.length]; }
+    assert.equal(changes.length, expected.length);
+    for (const [i, ms] of expected.entries()) assert.ok(Math.abs(changes[i] - ms) <= 1000 / 60);
+    if (withSound) {
+      const { stdout: samples } = await ff(f.dir, ['-i', 'export.mp4', '-map', '0:a:0', '-ar', '48000', '-ac', '1', '-f', 's16le', 'pipe:1']);
+      assert.ok(Math.abs(samples.length / 96000 - pts.length / 60) < 0.03);
+    }
+  }
 });
